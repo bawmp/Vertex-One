@@ -12,6 +12,7 @@ import { formaterFCFA } from "@/lib/facturation/calcul";
 import { gestionStockActive } from "@/lib/produits/gestion-stock";
 import { lirePeremptions } from "@/lib/produits/lots";
 import { getT } from "@/lib/i18n/langue";
+import { BoutonsExportEtat } from "../boutons-export-etat";
 
 export default async function PagePeremptions() {
   const t = await getT();
@@ -38,12 +39,15 @@ export default async function PagePeremptions() {
         <ArrowLeft className="size-3.5" aria-hidden />
         {t("Retour")}
       </Link>
-      <div>
-        <div className="flex items-center gap-2.5">
-          <CalendarX2 className="size-5" aria-hidden />
-          <h1 className="text-2xl font-semibold tracking-tight">{t("Péremptions")}</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <CalendarX2 className="size-5" aria-hidden />
+            <h1 className="text-2xl font-semibold tracking-tight">{t("Péremptions")}</h1>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">{t("Les lots périmés ou qui le seront dans les 30 jours. Ouvrez le produit pour retirer un lot du stock.")}</p>
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">{t("Les lots périmés ou qui le seront dans les 30 jours. Ouvrez le produit pour retirer un lot du stock.")}</p>
+        {lignes.length > 0 ? <BoutonsExportEtat vue="peremptions" /> : null}
       </div>
 
       {lignes.length === 0 ? (

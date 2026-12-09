@@ -11,6 +11,7 @@ import { lireAReapprovisionner } from "@/lib/produits/reapprovisionnement";
 import { getT } from "@/lib/i18n/langue";
 import { FormulaireReappro } from "./formulaire-reappro";
 import { ReglageAlertes } from "./reglage-alertes";
+import { BoutonsExportEtat } from "../boutons-export-etat";
 import { entreprise } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
@@ -43,12 +44,15 @@ export default async function PageReapprovisionnement() {
         <ArrowLeft className="size-3.5" aria-hidden />
         {t("Retour")}
       </Link>
-      <div>
-        <div className="flex items-center gap-2.5">
-          <PackageSearch className="size-5" aria-hidden />
-          <h1 className="text-2xl font-semibold tracking-tight">{t("À réapprovisionner")}</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <PackageSearch className="size-5" aria-hidden />
+            <h1 className="text-2xl font-semibold tracking-tight">{t("À réapprovisionner")}</h1>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">{t("Les produits en rupture ou sous leur seuil d'alerte, avec la quantité à commander pour revenir au stock visé. Un clic crée les bons de commande, un par fournisseur.")}</p>
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">{t("Les produits en rupture ou sous leur seuil d'alerte, avec la quantité à commander pour revenir au stock visé. Un clic crée les bons de commande, un par fournisseur.")}</p>
+        {donnees.lignes.length > 0 ? <BoutonsExportEtat vue="reappro" /> : null}
       </div>
 
       {peut(utilisateurConnecte, "PARAMETRES", "MODIFIER") ? <ReglageAlertes actif={donnees.alertes} /> : null}

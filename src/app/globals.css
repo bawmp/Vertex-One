@@ -735,6 +735,10 @@
   body:has(main.overflow-x-clip) main {
     padding: 0 !important;
   }
+  /* L'écran de démarrage animé ne doit jamais se retrouver sur le papier (impression lancée juste après le chargement de la page). */
+  .demarrage {
+    display: none !important;
+  }
 }
 
 /* Texte long sans espace (nom composé, numéro, titre…) : il revient à la ligne dans son cadre au lieu de déborder. La propriété abaisse aussi la

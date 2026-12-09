@@ -126,6 +126,7 @@ export const MODULES_MARKETING: ModuleMarketing[] = [
       m("Boutique en ligne connectée : votre site vend, Vertex One garde le stock — avec WooCommerce, vous copiez deux clés et tout se synchronise tout seul toutes les 5 minutes ; avec un autre site ou un tableur, vous échangez deux fichiers ; et un développeur peut aussi se brancher par code. Plus de stock à ressaisir à deux endroits"),
       m("Nom, prix, description et état actif de vos produits suivent dans les deux sens avec votre site : un changement fait d'un côté est repris de l'autre, et un produit créé dans Vertex One arrive sur le site en brouillon masqué"),
       m("Codes-barres : scan à la douchette ou à la caméra du téléphone, génération d'étiquettes à imprimer, et comptage d'inventaire en scannant les produits"),
+      m("Liste des produits à imprimer, à télécharger en PDF ou pour Excel : catalogue propre à l'en-tête de votre entreprise, trié par nom, avec les colonnes de votre choix (prix de vente, prix d'achat, code-barres, stock) pour un client, un fournisseur ou votre rayon"),
       m("Variantes taille et couleur créées en un clic, et unités de mesure avec conditionnements (carton de 12 pièces) pour saisir et lire le stock"),
       m("Numéros de série : un numéro par unité, repris automatiquement à la vente, et recherche d'un numéro pour retrouver le produit, son état et le document de vente"),
       m("Listes de prix par type de client (revendeurs, grossistes) : remise globale et prix fixes par produit, proposés automatiquement sur ses devis, commandes et reçus"),

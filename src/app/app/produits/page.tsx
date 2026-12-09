@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { desc } from "drizzle-orm";
-import { Package, Lock, Pencil, ClipboardCheck, TriangleAlert, Coins, Warehouse, PackageSearch, CalendarX2, Layers, ScanBarcode, Package2, Tags } from "lucide-react";
+import { Package, Lock, Pencil, ClipboardCheck, TriangleAlert, Coins, Warehouse, PackageSearch, CalendarX2, Layers, ScanBarcode, Package2, Tags, Printer } from "lucide-react";
 import { EtatVide } from "@/components/etat-vide";
 import { avecEntreprise } from "@/db/client";
 import { entreprise, produit } from "@/db/schema";
@@ -73,6 +73,12 @@ export default async function PageProduits({ searchParams }: { searchParams: Pro
             <Tags data-icon="inline-start" aria-hidden />
             {t("Listes de prix")}
           </Button>
+          {tousLesProduits.length > 0 ? (
+            <Button variant="outline" size="sm" render={<Link href="/app/produits/imprimer" />} nativeButton={false}>
+              <Printer data-icon="inline-start" aria-hidden />
+              {t("Imprimer la liste")}
+            </Button>
+          ) : null}
           {gereStock ? (
             <Button variant="outline" size="sm" render={<Link href="/app/produits/scanner" />} nativeButton={false}>
               <ScanBarcode data-icon="inline-start" aria-hidden />

@@ -20,6 +20,7 @@ import { gestionStockActive } from "@/lib/produits/gestion-stock";
 import { ConstaterVariation } from "./constater-variation";
 import { ChoixMethode } from "./methode-valorisation";
 import { getT } from "@/lib/i18n/langue";
+import { BoutonsExportEtat } from "../boutons-export-etat";
 
 /** Date du jour à l'heure de Douala (UTC+1), au format AAAA-MM-JJ. */
 function jourDouala(): string {
@@ -62,12 +63,15 @@ export default async function PageValorisation({ searchParams }: { searchParams:
         <ArrowLeft className="size-3.5" aria-hidden />
         {t("Retour")}
       </Link>
-      <div>
-        <div className="flex items-center gap-2.5">
-          <Coins className="size-5" aria-hidden />
-          <h1 className="text-2xl font-semibold tracking-tight">{t("Valeur du stock")}</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <Coins className="size-5" aria-hidden />
+            <h1 className="text-2xl font-semibold tracking-tight">{t("Valeur du stock")}</h1>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">{valorisation.methode === "FIFO" ? t("Ce qui reste en stock vaut le prix des derniers achats (premier entré, premier sorti).") : t("Chaque produit vaut son stock multiplié par son coût moyen d'achat, mis à jour à chaque achat facturé.")}</p>
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">{valorisation.methode === "FIFO" ? t("Ce qui reste en stock vaut le prix des derniers achats (premier entré, premier sorti).") : t("Chaque produit vaut son stock multiplié par son coût moyen d'achat, mis à jour à chaque achat facturé.")}</p>
+        {valorisation.lignes.length > 0 ? <BoutonsExportEtat vue="valeur" parametres={{ date: aUneDate ? jour : null, depot: depotChoisi }} /> : null}
       </div>
 
       <form method="get" className="flex flex-wrap items-end gap-3" aria-label={t("Choisir la date et le dépôt")}>
