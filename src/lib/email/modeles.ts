@@ -31,7 +31,7 @@ export function estModeleCandidature(type: TypeModeleEmail): boolean {
  * préremplissent l'objet et le message, que la personne relit et complète avant d'envoyer. Les éléments entre crochets (« [lien de suivi] »)
  * restent à remplacer : le formulaire refuse l'envoi tant qu'il en reste.
  */
-export const TYPES_MODELE_MESSAGE_CLIENT = ["MESSAGE_BASSIN"] as const satisfies readonly TypeModeleEmail[];
+export const TYPES_MODELE_MESSAGE_CLIENT = ["MESSAGE_BASSIN", "MESSAGE_BIOMETRIE"] as const satisfies readonly TypeModeleEmail[];
 
 export function estModeleMessageClient(type: TypeModeleEmail): boolean {
   return (TYPES_MODELE_MESSAGE_CLIENT as readonly string[]).includes(type);
@@ -40,6 +40,7 @@ export function estModeleMessageClient(type: TypeModeleEmail): boolean {
 /** Libellé du modèle dans le sélecteur du formulaire « Écrire à… » et dans les paramètres (à traduire avec t()). */
 export const LIBELLES_MESSAGE_CLIENT: Record<(typeof TYPES_MODELE_MESSAGE_CLIENT)[number], string> = {
   MESSAGE_BASSIN: m("Profil dans le bassin (conjointe de fait)"),
+  MESSAGE_BIOMETRIE: m("Biométrie disponible (assistance visa)"),
 };
 
 /** Variables des messages écrits à un client : le reste (prénom du conjoint, lien) se complète à la main, entre crochets. */
@@ -113,6 +114,13 @@ const MODELES_PAR_DEFAUT: Record<TypeModeleEmail, { objet: string; corps: string
     objet: "Votre dossier est maintenant dans le bassin Entrée express",
     corps:
       "Bonjour {{client}},\n\nNous avons une bonne nouvelle : votre profil est désormais dans le bassin Entrée express, en tant que conjointe de fait de [prénom du conjoint], le candidat principal.\n\nVotre profil et celui de [prénom du conjoint] sont enregistrés ensemble. Être dans le bassin ne garantit pas une invitation à présenter une demande de résidence permanente : cela dépend des tirages organisés par les autorités canadiennes et du classement de votre profil. Nous ne pouvons donc pas vous annoncer de délai.\n\nDès que votre profil est retenu, nous passons à l'étape « Extraction du bassin », puis à la constitution de votre dossier. À chaque changement, vous recevez un email avec votre lien de suivi. Vous pouvez aussi consulter l'avancement à tout moment ici : [lien de suivi]\n\nD'ici là, vous n'avez rien de nouveau à faire. Si l'une de vos informations change (situation familiale, emploi, résultats de tests de langue), prévenez-nous rapidement : cela peut modifier votre profil.\n\nPour toute question, répondez simplement à cet email.\n\nBien cordialement,\n{{entreprise}}",
+  },
+  // Message écrit à la main à un candidat d'une agence d'assistance visa : la prise de ses données biométriques (empreintes, photo) est possible.
+  // Le texte ne promet aucun délai ni résultat ; le lieu, la date limite, les pièces à apporter et les liens sont à compléter entre crochets.
+  MESSAGE_BIOMETRIE: {
+    objet: "Votre biométrie est disponible : une démarche à faire",
+    corps:
+      "Bonjour {{client}},\n\nBonne nouvelle : la prise de vos données biométriques (empreintes digitales et photo) est maintenant disponible pour votre dossier.\n\nVoici ce qu'il vous reste à faire :\n1. Prendre rendez-vous au centre de collecte : [lien de prise de rendez-vous].\n2. Vous présenter au centre à l'adresse suivante : [adresse du centre], au plus tard le [date limite].\n3. Apporter avec vous : votre passeport original, la lettre ou l'email d'instructions biométriques reçu, et [autres pièces demandées].\n\nCette étape est nécessaire pour que votre dossier puisse avancer. Le délai pour la faire est fixé par les autorités : nous vous conseillons de ne pas attendre.\n\nUne fois la démarche faite, répondez simplement à cet email avec votre reçu : nous mettrons votre suivi à jour. Vous pouvez aussi consulter l'avancement de votre dossier ici : [lien de suivi].\n\nSi vous avez une question ou une difficulté (rendez-vous introuvable, déplacement compliqué), écrivez-nous : nous vous aidons.\n\nBien cordialement,\n{{entreprise}}",
   },
 };
 

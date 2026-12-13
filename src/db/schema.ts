@@ -64,6 +64,8 @@ export const typeModeleEmail = pgEnum("type_modele_email", [
   "CANDIDATURE_REJETEE",
   // Messages écrits à la main à un client depuis sa fiche (2026-11-11) : le texte préremplit le formulaire « Écrire à… ».
   "MESSAGE_BASSIN",
+  // Message au candidat d'une agence d'assistance visa : sa biométrie est disponible (2026-12-12).
+  "MESSAGE_BIOMETRIE",
 ]);
 export const statutTentativePaiement = pgEnum("statut_tentative_paiement", ["EN_ATTENTE", "CONFIRME", "ECHEC"]);
 

@@ -1345,6 +1345,13 @@
       "when": 1796623320000,
       "tag": "0191_missions_reconduction",
       "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1797062400000,
+      "tag": "0192_modele_message_biometrie",
+      "breakpoints": true
     }
   ]
 }

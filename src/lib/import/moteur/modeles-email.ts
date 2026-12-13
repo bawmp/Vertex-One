@@ -16,6 +16,7 @@ export const LIBELLE_MODELE_EMAIL: Record<TypeModele, string> = {
   CANDIDATURE_EMBAUCHE: "Candidature embauche",
   CANDIDATURE_REJETEE: "Candidature rejetée",
   MESSAGE_BASSIN: "Message : profil dans le bassin",
+  MESSAGE_BIOMETRIE: "Message : biométrie disponible",
 };
 
 const TYPE_DEPUIS_TEXTE = new Map<string, TypeModele>(

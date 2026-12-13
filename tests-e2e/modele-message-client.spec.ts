@@ -64,6 +64,20 @@ test("Écrire à un client avec le modèle « profil dans le bassin »", async (
   await expect(envoyer).toBeEnabled();
   if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/2-pret-a-envoyer.png`, fullPage: true });
 
+  // Second modèle (agences d'assistance visa) : « Biométrie disponible ». Cinq éléments à compléter, envoi bloqué, texte sans délai promis.
+  await page.locator(`#modele-${contactId}`).selectOption({ label: "Biométrie disponible (assistance visa)" });
+  await expect(page.locator(`#objet-${contactId}`)).toHaveValue("Votre biométrie est disponible : une démarche à faire");
+  await expect(message).toHaveValue(/Bonjour Linda Mbella,/);
+  await expect(message).toHaveValue(/empreintes digitales et photo/);
+  const alerteBiometrie = page.getByRole("status").filter({ hasText: "crochets" });
+  for (const element of ["[lien de prise de rendez-vous]", "[adresse du centre]", "[date limite]", "[autres pièces demandées]", "[lien de suivi]"]) await expect(alerteBiometrie).toContainText(element);
+  await expect(envoyer).toBeDisabled();
+  if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/1b-modele-biometrie.png`, fullPage: true });
+  // On revient au premier modèle, rempli, pour la suite du parcours.
+  await page.locator(`#modele-${contactId}`).selectOption({ label: "Profil dans le bassin (conjointe de fait)" });
+  await message.fill(rempli);
+  await expect(envoyer).toBeEnabled();
+
   // ===== Pièces jointes (aucun envoi) =====
   const entree = page.locator('input[name="fichiers"]');
   const liste = page.getByRole("list", { name: "Pièces jointes de l'email" });
