@@ -1,7 +1,7 @@
 import { and, eq, gte, lt, ne, sql } from "drizzle-orm";
 import type { TransactionDrizzle } from "@/db/client";
-import { facture, indicateurMensuel, lead } from "@/db/schema";
-import { debutMoisDouala, derniersMois, moisDeDouala, moisPrecedent, moisSuivant, moyenne, type PointSerie } from "./calcul";
+import { facture, indicateurMensuel, lead, ligneFacture, produit } from "@/db/schema";
+import { calculerMarge, debutMoisDouala, derniersMois, moisDeDouala, moisPrecedent, moisSuivant, moyenne, type MargeBrute, type PointSerie } from "./calcul";
 
 /**
  * Lecture des indicateurs commerciaux d'un mois (2026-12-13), SOUS la protection par entreprise (à appeler dans `avecEntreprise()`). Tout vient des données
@@ -24,7 +24,7 @@ export type IndicateursMois = {
   clientsActifsMoisPrecedent: number;
 };
 
-export type ValeurClient = { chiffreAffaires: number; clients: number; valeurMoyenne: number | null };
+export type ValeurClient = { chiffreAffaires: number; clients: number; valeurMoyenne: number | null; marge: MargeBrute };
 
 export async function lireIndicateursMois(tx: TransactionDrizzle, entrepriseId: string, mois: string): Promise<IndicateursMois> {
   const debut = debutMoisDouala(mois);
@@ -88,7 +88,21 @@ export async function lireValeurClient12Mois(tx: TransactionDrizzle, entrepriseI
     .where(and(eq(facture.entrepriseId, entrepriseId), ne(facture.statut, "ANNULEE"), gte(facture.dateEmission, debut), lt(facture.dateEmission, fin)));
   const ca = Number(r?.ca ?? 0);
   const clients = r?.clients ?? 0;
-  return { chiffreAffaires: ca, clients, valeurMoyenne: moyenne(ca, clients) };
+
+  // Marge brute des mêmes 12 mois : coût moyen du produit (à défaut son prix d'achat) × quantité, sur les lignes dont le coût est connu.
+  const coutUnitaire = sql`coalesce(nullif(${produit.coutMoyen}, 0), nullif(${produit.prixAchat}, 0))`;
+  const [m] = await tx
+    .select({
+      caLignes: sql<number>`coalesce(sum(round(${ligneFacture.quantite} * ${ligneFacture.prixUnitaire})), 0)::bigint`,
+      caAvecCout: sql<number>`coalesce(sum(case when ${coutUnitaire} is not null then round(${ligneFacture.quantite} * ${ligneFacture.prixUnitaire}) else 0 end), 0)::bigint`,
+      cout: sql<number>`coalesce(sum(case when ${coutUnitaire} is not null then round(${ligneFacture.quantite} * ${coutUnitaire}) else 0 end), 0)::bigint`,
+    })
+    .from(ligneFacture)
+    .innerJoin(facture, eq(ligneFacture.factureId, facture.id))
+    .leftJoin(produit, eq(ligneFacture.produitId, produit.id))
+    .where(and(eq(facture.entrepriseId, entrepriseId), ne(facture.statut, "ANNULEE"), gte(facture.dateEmission, debut), lt(facture.dateEmission, fin)));
+  const marge = calculerMarge({ caLignes: Number(m?.caLignes ?? 0), caAvecCout: Number(m?.caAvecCout ?? 0), cout: Number(m?.cout ?? 0) });
+  return { chiffreAffaires: ca, clients, valeurMoyenne: moyenne(ca, clients), marge };
 }
 
 /** Enregistre (ou remplace) les chiffres saisis à la main d'un mois ; une case vide efface la valeur. */

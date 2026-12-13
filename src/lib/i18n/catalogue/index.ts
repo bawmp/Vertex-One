@@ -18,6 +18,7 @@ import { VITRINE_MODULES } from "./vitrine-modules";
 import { FORMULAIRES } from "./formulaires";
 import { STOCK } from "./stock";
 import { INDICATEURS } from "./indicateurs";
+import { BIENVENUE_ETIQUETTES } from "./bienvenue-etiquettes";
 import { AVOIRS } from "./avoirs";
 import { COMPTABILITE } from "./comptabilite";
 import { ANALYTIQUE } from "./analytique";
@@ -52,6 +53,7 @@ export const CATALOGUE_EN: Record<string, string> = {
   ...FORMULAIRES,
   ...STOCK,
   ...INDICATEURS,
+  ...BIENVENUE_ETIQUETTES,
   ...AVOIRS,
   ...COMPTABILITE,
   ...ANALYTIQUE,

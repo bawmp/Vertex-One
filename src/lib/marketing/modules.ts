@@ -281,6 +281,7 @@ export const MODULES_MARKETING: ModuleMarketing[] = [
       m("Pages d'atterrissage publiques pour capter de nouveaux prospects"),
       m("Automatisations prêtes à l'emploi — par exemple relancer un prospect resté sans réponse depuis 7 jours"),
       m("Désinscription en un clic : chaque e-mail de campagne, d'envoi groupé et de relance automatique porte son lien, les contacts désinscrits sont ignorés, et chaque campagne affiche son bilan (envoyés, ignorés, désinscriptions)"),
+      m("Séquence de bienvenue automatique pour les nouveaux leads qui ont accepté de recevoir vos messages, étiquettes libres sur les contacts pour cibler une campagne, accord enregistré, et ouvertures et clics de chaque campagne"),
     ],
   },
   {

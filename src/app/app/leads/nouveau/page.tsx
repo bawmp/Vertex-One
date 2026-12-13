@@ -28,6 +28,10 @@ export default function PageNouveauLead() {
 
         <SectionFormulaire titre={t("Précisions")}>
           <ChampZone label={t("Notes")} id="notes" name="notes" rows={3} />
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="consentement" className="mt-1 size-4" />
+            <span>{t("Cette personne a accepté de recevoir nos messages (e-mails, offres).")}</span>
+          </label>
         </SectionFormulaire>
 
         {etat?.erreur ? (

@@ -51,6 +51,10 @@
 # pour les seules entreprises qui l'ont activee (reglage desactive par defaut), plafonnee par jour (2026-11-19).
 15 7 * * 1-6 verifier-sequences-prospects
 
+# Du lundi au samedi a 7h30 (UTC, soit 8h30 a Douala) : sequence de bienvenue des nouveaux leads qui ont donne leur accord (e-mails a J0, J+2, J+4, J+7, J+10 par defaut),
+# pour les seules entreprises qui l'ont activee (reglage desactive par defaut), plafonnee par jour (2026-12-14).
+30 7 * * 1-6 verifier-bienvenue
+
 # Quotidiennement a 23h15 (UTC, soit 00h15 a Douala) : renouvelle les missions de la semaine et du mois dont la periode est finie
 # (cloture de la periode, creation de la suivante, un email par personne). Les missions de la semaine finissent le dimanche : la nouvelle
 # semaine commence donc le lundi des minuit (2026-11-22).

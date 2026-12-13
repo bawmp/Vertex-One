@@ -354,7 +354,7 @@ async function arreterSequence(leadId: string, motif: "a_repondu" | "manuel"): P
   const resultat = await avecEntreprise(utilisateurConnecte.entrepriseId, async (tx) => {
     const p = await prospectAccessible(tx, utilisateurConnecte, leadId);
     if (!p) return { erreur: t("Prospect introuvable.") };
-    await tx.update(lead).set({ sequenceArreteeLe: new Date(), sequenceArretMotif: motif }).where(eq(lead.id, p.id));
+    await tx.update(lead).set({ sequenceArreteeLe: new Date(), sequenceArretMotif: motif, bienvenueArreteeLe: new Date(), bienvenueArretMotif: motif }).where(eq(lead.id, p.id));
     await tx.insert(relanceProspect).values({
       entrepriseId: utilisateurConnecte.entrepriseId,
       leadId: p.id,

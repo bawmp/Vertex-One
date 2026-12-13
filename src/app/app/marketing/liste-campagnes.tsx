@@ -19,7 +19,16 @@ type Campagne = {
   nbIgnoresDesinscrits: number | null;
   nbSansAdresse: number | null;
   desinscrits: number;
+  ouverts: number;
+  cliques: number;
+  rebonds: number;
+  plaintes: number;
+  nbSansAccord: number | null;
 };
+
+function taux(partie: number, total: number): string {
+  return (total > 0 ? Math.round((partie / total) * 1000) / 10 : 0).toString().replace(".", ",");
+}
 
 export function ListeCampagnes({ campagnes, peutEnvoyer }: { campagnes: Campagne[]; peutEnvoyer: boolean }) {
   const [enCours, demarrer] = useTransition();
@@ -72,8 +81,21 @@ export function ListeCampagnes({ campagnes, peutEnvoyer }: { campagnes: Campagne
                 {c.nbEnvoyes} message(s) envoyé(s) sur {c.nbCibles} contact(s) ciblé(s)
                 {c.nbIgnoresDesinscrits ? ` · ${c.nbIgnoresDesinscrits} ignoré(s) car désinscrit(s)` : ""}
                 {c.nbSansAdresse ? ` · ${c.nbSansAdresse} sans adresse e-mail` : ""}
+                {c.nbSansAccord ? ` · ${c.nbSansAccord} ignoré(s) faute d'accord` : ""}
                 {c.canal === "EMAIL" && c.nbEnvoyes > 0 ? ` · ${c.desinscrits} désinscription(s) (${((c.desinscrits / c.nbEnvoyes) * 100).toFixed(1).replace(".", ",")} %)` : ""}
               </p>
+            ) : null}
+            {c.statut === "ENVOYEE" && c.canal === "EMAIL" && c.nbEnvoyes ? (
+              c.ouverts + c.cliques + c.rebonds + c.plaintes > 0 ? (
+                <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                  <span>{c.ouverts} ouvert(s) ({taux(c.ouverts, c.nbEnvoyes)} %)</span>
+                  <span>{c.cliques} clic(s) ({taux(c.cliques, c.nbEnvoyes)} %)</span>
+                  {c.rebonds > 0 ? <span className="text-amber-700 dark:text-amber-400">{c.rebonds} non livré(s)</span> : null}
+                  {c.plaintes > 0 ? <span className="text-destructive">{c.plaintes} signalé(s) indésirable(s)</span> : null}
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">Ouvertures et clics : pas encore de données (le suivi se remplit quelques minutes après l&apos;envoi, si le suivi est activé chez Resend).</p>
+              )
             ) : null}
             {messages[c.id] ? <p className="text-xs text-muted-foreground">{messages[c.id]}</p> : null}
           </div>

@@ -527,6 +527,8 @@ export async function soumettreReponseFormulaire(slug: string, formData: FormDat
             telephone: valeurTelephone,
             email: (champEmail && valeurs[champEmail.id]) || undefined,
             assigneAId: formulaireCible.creeParId,
+            // La personne a elle-même rempli le formulaire : son accord de recevoir nos messages est enregistré.
+            consentementMarketingLe: new Date(),
           })
           .returning({ id: lead.id });
         await tx.update(reponseFormulaire).set({ leadId: nouveauLead.id }).where(eq(reponseFormulaire.id, reponse.id));

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { eq, desc, inArray } from "drizzle-orm";
 import { Pencil, Phone, Mail, Building2, FolderOpen, Video, Briefcase, StickyNote, MessageCircle, Calendar, FileText, ClipboardList, Repeat, Receipt, Wallet, Paperclip } from "lucide-react";
 import { avecEntreprise } from "@/db/client";
-import { contact, compteClient, interaction, dossier, deal, dealContact, entreprise, contactChampValeur, document, devis, facture, bonCommandeVente, recuVente, factureAcompte, factureRecurrente } from "@/db/schema";
+import { contact, compteClient, interaction, dossier, deal, dealContact, entreprise, contactChampValeur, contactEtiquette, etiquette, document, devis, facture, bonCommandeVente, recuVente, factureAcompte, factureRecurrente } from "@/db/schema";
 import { recupererUtilisateurConnecte } from "@/lib/session";
 import { peut } from "@/lib/permissions";
 import { disponible } from "@/lib/plans";
@@ -23,6 +23,7 @@ import { listerSections } from "@/lib/comptabilite/analytique";
 import { listerListes } from "@/lib/produits/listes-prix";
 import { FormulaireMessageClient } from "./formulaire-message-client";
 import { DesinscriptionMarketing } from "./desinscription-marketing";
+import { EtiquettesContact } from "./etiquettes-contact";
 import { LIBELLES_MESSAGE_CLIENT, TYPES_MODELE_MESSAGE_CLIENT, interpoler, recupererModele } from "@/lib/email/modeles";
 import { BoutonEcrireAuClient } from "./bouton-ecrire-au-client";
 import { BoutonSupprimerCrm } from "../../bouton-supprimer-crm";
@@ -120,10 +121,14 @@ export default async function PageFicheContact({ params }: { params: Promise<{ i
       }),
     );
     const listesPrix = await listerListes(tx, utilisateurConnecte.entrepriseId);
+    const toutesEtiquettes = await tx.select({ id: etiquette.id, nom: etiquette.nom, couleur: etiquette.couleur }).from(etiquette).orderBy(etiquette.nom);
+    const idsPoses = new Set((await tx.select({ etiquetteId: contactEtiquette.etiquetteId }).from(contactEtiquette).where(eq(contactEtiquette.contactId, id))).map((x) => x.etiquetteId));
     const sectionsAnalytiques = peut(utilisateurConnecte, "COMPTABILITE", "MODIFIER") ? (await listerSections(tx, utilisateurConnecte.entrepriseId)).filter((x) => x.actif || x.id === ligne.sectionAnalytiqueId) : [];
 
     return {
       fiche: ligne,
+      toutesEtiquettes,
+      etiquettesPosees: toutesEtiquettes.filter((e) => idsPoses.has(e.id)),
       listesPrix,
       sectionsAnalytiques,
       compte: Array.isArray(compte) ? compte[0] : compte,
@@ -148,6 +153,8 @@ export default async function PageFicheContact({ params }: { params: Promise<{ i
   if (!donnees) notFound();
   const {
     fiche,
+    toutesEtiquettes,
+    etiquettesPosees,
     listesPrix,
     sectionsAnalytiques,
     compte,
@@ -507,7 +514,8 @@ export default async function PageFicheContact({ params }: { params: Promise<{ i
             </div>
           ) : null}
 
-          <DesinscriptionMarketing contactId={fiche.id} desinscritLe={fiche.marketingDesinscritLe ? fiche.marketingDesinscritLe.toISOString() : null} peutModifier={peutModifier} />
+          <EtiquettesContact contactId={fiche.id} posees={etiquettesPosees} toutes={toutesEtiquettes} peutModifier={peutModifier} />
+          <DesinscriptionMarketing contactId={fiche.id} desinscritLe={fiche.marketingDesinscritLe ? fiche.marketingDesinscritLe.toISOString() : null} accordLe={fiche.consentementMarketingLe ? fiche.consentementMarketingLe.toISOString() : null} peutModifier={peutModifier} />
           {peutModifier ? <FormulaireMessageClient contactId={fiche.id} nomContact={fiche.nom} emailContact={fiche.email} modeles={modelesMessage.map((x) => ({ ...x, libelle: t(x.libelle) }))} /> : null}
           {peutModifier ? <FormulaireInteraction contactId={fiche.id} /> : null}
         </div>

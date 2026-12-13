@@ -56,7 +56,6 @@ export const INDICATEURS: Record<string, string> = {
   "Activité saine : un client vous rapporte au moins 3 fois ce qu'il vous a coûté à trouver.": "Healthy business: a customer brings you at least 3 times what it cost to find them.",
   "Sous la règle des 3 : vous dépensez trop pour trouver vos clients, ou ils ne reviennent pas assez. Travaillez la fidélisation (suivi après achat, parrainage) et le coût de la publicité.": "Below the rule of 3: you spend too much to find customers, or they do not come back enough. Work on loyalty (after-sales follow-up, referrals) and on advertising cost.",
   "Pour calculer ce rapport, saisissez vos dépenses de publicité du mois et vérifiez qu'au moins un nouveau client a été facturé.": "To calculate this ratio, enter your advertising spend for the month and check that at least one new customer was invoiced.",
-  "Calcul sur le chiffre d'affaires, pas sur la marge : si vos produits ont une marge faible, la vraie rentabilité est plus basse.": "Based on revenue, not margin: if your products have a low margin, real profitability is lower.",
   "Les deux chiffres que Vertex One ne peut pas deviner": "The two figures Vertex One cannot guess",
   // Interface interactive (graphique, entonnoir, cartes explicatives, simulateur)
   "Comprendre : {indicateur}": "Understand: {indicateur}",

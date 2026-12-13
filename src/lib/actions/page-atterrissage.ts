@@ -127,6 +127,8 @@ export async function soumettreFormulaireContact(_etat: EtatContactPublic, formD
       statut: "NOUVEAU",
       notes: `Reçu via la page d'atterrissage "${slug}".`,
       assigneAId: unAdmin.id,
+      // La personne a elle-même rempli le formulaire de la page : son accord de recevoir nos messages est enregistré.
+      consentementMarketingLe: new Date(),
     });
   });
 

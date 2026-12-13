@@ -99,6 +99,8 @@ export async function creerLeadExterne(tx: TransactionDrizzle, entrepriseId: str
       assigneAId: assigne.id,
       sourceExterne: donnees.source,
       referenceExterne: donnees.reference,
+      // Le lead vient d'un formulaire que la personne a remplie elle-même sur le site relié : son accord est enregistré.
+      consentementMarketingLe: new Date(),
       espaceClientUrl: adresseEspaceClientSure(donnees.espaceClientUrl),
     })
     .returning({ id: lead.id });

@@ -66,7 +66,7 @@ export async function desinscrire(jeton: string): Promise<{ ok: true; nomEntrepr
     if (cible.leadId) {
       const [ligne] = await tx.select({ id: lead.id, desinscritLe: lead.marketingDesinscritLe }).from(lead).where(and(eq(lead.id, cible.leadId), eq(lead.entrepriseId, cible.entrepriseId)));
       if (ligne && !ligne.desinscritLe) {
-        await tx.update(lead).set({ marketingDesinscritLe: maintenant, sequenceArreteeLe: maintenant, sequenceArretMotif: "desinscrit" }).where(eq(lead.id, ligne.id));
+        await tx.update(lead).set({ marketingDesinscritLe: maintenant, sequenceArreteeLe: maintenant, sequenceArretMotif: "desinscrit", bienvenueArreteeLe: maintenant, bienvenueArretMotif: "desinscrit" }).where(eq(lead.id, ligne.id));
         await tx.insert(relanceProspect).values({ entrepriseId: cible.entrepriseId, leadId: ligne.id, canal: "note", contenu: NOTE_DESINSCRIT, auteurId: null, automatique: true });
       }
     } else if (cible.contactId) {

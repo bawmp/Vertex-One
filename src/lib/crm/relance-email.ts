@@ -5,7 +5,7 @@ import { envoyerEmail } from "@/lib/email/client";
 import { enteteLogoEmail } from "@/lib/email/logo";
 import { corpsVersHtml, echapperHtml } from "@/lib/email/modeles";
 import type { PieceEmail } from "@/lib/email/pieces-jointes";
-import { resumePiecesJointes } from "@/lib/crm/journaliser-email";
+import { enregistrerSuiviResend, resumePiecesJointes } from "@/lib/crm/journaliser-email";
 import { LONGUEUR_MAX_RELANCE } from "@/lib/crm/prospects";
 import { aujourdhuiDouala } from "@/lib/facturation/promesse-regles";
 
@@ -47,7 +47,7 @@ export async function envoyerEmailAuProspect(e: EnvoiEmailProspect): Promise<{ e
   const piedHtml = e.pied || lienHtml ? `<p style="margin-top:24px;font-size:12px;color:#6b7280">${echapperHtml(e.pied ?? "")}${lienHtml}</p>` : "";
   const html = entete + corpsVersHtml(e.message) + piedHtml;
 
-  const { envoye, erreur } = await envoyerEmail({
+  const { envoye, erreur, id: resendId } = await envoyerEmail({
     to: e.destinataire,
     subject: e.objet,
     html,
@@ -67,16 +67,21 @@ export async function envoyerEmailAuProspect(e: EnvoiEmailProspect): Promise<{ e
       auteurId: e.auteurId,
       automatique: e.automatique,
     });
-    await tx.insert(emailEnvoye).values({
-      entrepriseId: e.entrepriseId,
-      contactId: null,
-      auteurId: e.auteurId,
-      destinataire: e.destinataire,
-      sujet: e.objet,
-      corpsHtml: html,
-      piecesJointes: resumePiecesJointes(pieces),
-      type: e.automatique ? "PROSPECT_AUTO" : "PROSPECT",
-    });
+    const [mail] = await tx
+      .insert(emailEnvoye)
+      .values({
+        entrepriseId: e.entrepriseId,
+        contactId: null,
+        auteurId: e.auteurId,
+        destinataire: e.destinataire,
+        sujet: e.objet,
+        corpsHtml: html,
+        piecesJointes: resumePiecesJointes(pieces),
+        type: e.automatique ? "PROSPECT_AUTO" : "PROSPECT",
+        resendId: resendId ?? null,
+      })
+      .returning({ id: emailEnvoye.id });
+    if (resendId) await enregistrerSuiviResend(tx, { entrepriseId: e.entrepriseId, resendId, emailEnvoyeId: mail.id });
     await honorerRappel(tx, { id: e.leadId, rappelLe: e.rappelLe });
   });
   return { envoye: true };

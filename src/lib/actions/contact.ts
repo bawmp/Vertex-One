@@ -304,3 +304,33 @@ export async function definirDesinscriptionMarketingContact(contactId: string, d
   revalidatePath(`/app/contacts/${contactId}`);
   return { ok: true };
 }
+
+/**
+ * Accord de recevoir des messages marketing d'un contact (2026-12-14) : l'équipe enregistre (ou retire) l'accord donné par la personne (à l'oral, par écrit…).
+ * Les campagnes « seulement ceux qui ont donné leur accord » écartent les autres. Modifier le CRM + contact dans la portée ; le geste est noté.
+ */
+export async function definirConsentementMarketingContact(contactId: string, accord: boolean): Promise<{ erreur?: string; ok?: boolean }> {
+  const t = await getT();
+  const utilisateurConnecte = await recupererUtilisateurConnecte();
+  if (!utilisateurConnecte) redirect("/connexion");
+  if (!peut(utilisateurConnecte, "CRM", "MODIFIER")) return { erreur: t("Vous n'avez pas le droit de modifier ce contact.") };
+
+  const trouve = await avecEntreprise(utilisateurConnecte.entrepriseId, async (tx) => {
+    const visibles = await idsVisibles(tx, utilisateurConnecte, "CRM");
+    const [c] = await tx.select({ assigneAId: contact.assigneAId }).from(contact).where(and(eq(contact.id, contactId), eq(contact.entrepriseId, utilisateurConnecte.entrepriseId)));
+    if (!c || (visibles !== "TOUT" && !visibles.includes(c.assigneAId))) return false;
+    await tx.update(contact).set({ consentementMarketingLe: accord ? new Date() : null }).where(and(eq(contact.id, contactId), eq(contact.entrepriseId, utilisateurConnecte.entrepriseId)));
+    await tx.insert(interaction).values({
+      entrepriseId: utilisateurConnecte.entrepriseId,
+      contactId,
+      type: "note",
+      contenu: accord ? "Accord de recevoir des messages marketing enregistré par l'équipe." : "Accord de recevoir des messages marketing retiré par l'équipe.",
+      auteurId: utilisateurConnecte.utilisateurId,
+    });
+    return true;
+  });
+  if (!trouve) return { erreur: t("Contact introuvable.") };
+
+  revalidatePath(`/app/contacts/${contactId}`);
+  return { ok: true };
+}

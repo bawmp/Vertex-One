@@ -1,10 +1,10 @@
 import { eq, and, inArray } from "drizzle-orm";
 import type { TransactionDrizzle } from "@/db/client";
-import { deal, contact, statutDeal } from "@/db/schema";
+import { deal, contact, contactEtiquette, statutDeal } from "@/db/schema";
 import { dossiersSansProjetActif } from "@/lib/projets/indicateurs";
 
-export type Segment = { statut?: string; sansProjetDepuisJours?: number };
-export type ContactSegment = { id: string; nom: string; telephone: string; email: string | null; marketingDesinscritLe: Date | null };
+export type Segment = { statut?: string; sansProjetDepuisJours?: number; etiquetteId?: string };
+export type ContactSegment = { id: string; nom: string; telephone: string; email: string | null; marketingDesinscritLe: Date | null; consentementMarketingLe: Date | null };
 
 /**
  * Docs/palier-6-*, section 2 : "le segment reste volontairement un simple
@@ -23,9 +23,18 @@ export type ContactSegment = { id: string; nom: string; telephone: string; email
  *   exacte de la durée d'inactivité.
  */
 export async function resoudreSegment(tx: TransactionDrizzle, entrepriseId: string, segment: Segment): Promise<ContactSegment[]> {
+  // Étiquette (2026-12-14) : tous les contacts qui portent cette étiquette de l'entreprise.
+  if (segment.etiquetteId) {
+    return tx
+      .select({ id: contact.id, nom: contact.nom, telephone: contact.telephone, email: contact.email, marketingDesinscritLe: contact.marketingDesinscritLe, consentementMarketingLe: contact.consentementMarketingLe })
+      .from(contactEtiquette)
+      .innerJoin(contact, eq(contactEtiquette.contactId, contact.id))
+      .where(and(eq(contactEtiquette.entrepriseId, entrepriseId), eq(contactEtiquette.etiquetteId, segment.etiquetteId), eq(contact.entrepriseId, entrepriseId)));
+  }
+
   if (segment.statut && statutDeal.enumValues.includes(segment.statut as (typeof statutDeal.enumValues)[number])) {
     return tx
-      .select({ id: contact.id, nom: contact.nom, telephone: contact.telephone, email: contact.email, marketingDesinscritLe: contact.marketingDesinscritLe })
+      .select({ id: contact.id, nom: contact.nom, telephone: contact.telephone, email: contact.email, marketingDesinscritLe: contact.marketingDesinscritLe, consentementMarketingLe: contact.consentementMarketingLe })
       .from(deal)
       .innerJoin(contact, eq(deal.contactId, contact.id))
       .where(and(eq(deal.entrepriseId, entrepriseId), eq(deal.statut, segment.statut as (typeof statutDeal.enumValues)[number])));
@@ -40,7 +49,7 @@ export async function resoudreSegment(tx: TransactionDrizzle, entrepriseId: stri
     if (idsContacts.length === 0) return [];
 
     return tx
-      .select({ id: contact.id, nom: contact.nom, telephone: contact.telephone, email: contact.email, marketingDesinscritLe: contact.marketingDesinscritLe })
+      .select({ id: contact.id, nom: contact.nom, telephone: contact.telephone, email: contact.email, marketingDesinscritLe: contact.marketingDesinscritLe, consentementMarketingLe: contact.consentementMarketingLe })
       .from(contact)
       .where(inArray(contact.id, idsContacts));
   }

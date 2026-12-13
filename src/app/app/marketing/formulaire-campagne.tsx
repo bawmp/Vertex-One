@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/spinner";
 import { creerCampagne } from "@/lib/actions/campagne";
 
-export function FormulaireCampagne() {
+export function FormulaireCampagne({ etiquettes = [] }: { etiquettes?: { id: string; nom: string }[] }) {
   const [etat, action, enCours] = useActionState(creerCampagne, null);
   const [ouvert, setOuvert] = useState(false);
   const [segmentType, setSegmentType] = useState("statut");
@@ -57,10 +57,11 @@ export function FormulaireCampagne() {
               <Select id="segmentType" name="segmentType" value={segmentType} onChange={(e) => setSegmentType(e.target.value)}>
                 <option value="statut">Prospects avec un statut précis</option>
                 <option value="sansProjetDepuisJours">Clients sans projet depuis N jours</option>
+                {etiquettes.length > 0 ? <option value="etiquette">Contacts avec une étiquette</option> : null}
               </Select>
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="segmentValeur">{segmentType === "statut" ? "Statut" : "Nombre de jours"}</Label>
+              <Label htmlFor="segmentValeur">{segmentType === "statut" ? "Statut" : segmentType === "etiquette" ? "Étiquette" : "Nombre de jours"}</Label>
               {segmentType === "statut" ? (
                 <Select id="segmentValeur" name="segmentValeur" defaultValue="PERDU">
                   <option value="NOUVEAU">Nouveau</option>
@@ -69,11 +70,27 @@ export function FormulaireCampagne() {
                   <option value="GAGNE">Gagné</option>
                   <option value="PERDU">Perdu</option>
                 </Select>
+              ) : segmentType === "etiquette" ? (
+                <Select id="segmentValeur" name="segmentValeur" defaultValue={etiquettes[0]?.id}>
+                  {etiquettes.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.nom}
+                    </option>
+                  ))}
+                </Select>
               ) : (
                 <Input id="segmentValeur" name="segmentValeur" type="number" min={1} defaultValue={90} />
               )}
             </div>
           </div>
+
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="consentementRequis" className="mt-1 size-4" />
+            <span>
+              Seulement les contacts qui ont donné leur accord
+              <span className="block text-xs text-muted-foreground">Les contacts dont l&apos;accord de recevoir nos messages n&apos;est pas enregistré sont écartés (et comptés dans le bilan).</span>
+            </span>
+          </label>
 
           {etat?.erreur ? <p className="text-sm text-destructive">{etat.erreur}</p> : null}
 

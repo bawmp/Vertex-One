@@ -1,5 +1,5 @@
 import type { TransactionDrizzle } from "@/db/client";
-import { interaction, emailEnvoye } from "@/db/schema";
+import { interaction, emailEnvoye, suiviEmailResend } from "@/db/schema";
 
 /**
  * Copie conservée d'un email envoyé (la « souche ») : ce qui est parti, tel quel — destinataire, objet, corps HTML et
@@ -11,7 +11,15 @@ export type SoucheEmail = {
   piecesJointes?: { nom: string; taille: number }[];
   /** « DEVIS », « FACTURE », « RELANCE »… — libellé libre qui sert de filtre dans la liste. */
   type: string;
+  /** Suivi des ouvertures et des clics (2026-12-14) : campagne d'origine et identifiant de l'e-mail chez Resend. */
+  campagneId?: string | null;
+  resendId?: string | null;
 };
+
+/** Relie un e-mail enregistré à son identifiant chez Resend, pour que le webhook retrouve l'entreprise et la campagne. */
+export async function enregistrerSuiviResend(tx: TransactionDrizzle, p: { entrepriseId: string; resendId: string; emailEnvoyeId: string; campagneId?: string | null }): Promise<void> {
+  await tx.insert(suiviEmailResend).values({ entrepriseId: p.entrepriseId, resendId: p.resendId, emailEnvoyeId: p.emailEnvoyeId, campagneId: p.campagneId ?? null }).onConflictDoNothing();
+}
 
 /** Raccourci pour décrire les pièces jointes d'un envoi (nom et taille en octets). */
 export function resumePiecesJointes(pieces?: { filename: string; content: Buffer }[]): { nom: string; taille: number }[] {
@@ -37,15 +45,21 @@ export async function journaliserEmailEnvoye(
     auteurId: params.auteurId,
   });
   if (params.souche) {
-    await tx.insert(emailEnvoye).values({
-      entrepriseId: params.entrepriseId,
-      contactId: params.contactId,
-      auteurId: params.auteurId,
-      destinataire: params.souche.destinataire,
-      sujet: params.sujet,
-      corpsHtml: params.souche.html,
-      piecesJointes: params.souche.piecesJointes ?? [],
-      type: params.souche.type,
-    });
+    const [mail] = await tx
+      .insert(emailEnvoye)
+      .values({
+        entrepriseId: params.entrepriseId,
+        contactId: params.contactId,
+        auteurId: params.auteurId,
+        destinataire: params.souche.destinataire,
+        sujet: params.sujet,
+        corpsHtml: params.souche.html,
+        piecesJointes: params.souche.piecesJointes ?? [],
+        type: params.souche.type,
+        campagneId: params.souche.campagneId ?? null,
+        resendId: params.souche.resendId ?? null,
+      })
+      .returning({ id: emailEnvoye.id });
+    if (params.souche.resendId) await enregistrerSuiviResend(tx, { entrepriseId: params.entrepriseId, resendId: params.souche.resendId, emailEnvoyeId: mail.id, campagneId: params.souche.campagneId });
   }
 }

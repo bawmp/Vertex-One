@@ -115,7 +115,9 @@ describe("Indicateurs et désinscription — base réelle", () => {
   test("valeur d'un client sur 12 mois : chiffre d'affaires hors taxe ÷ clients distincts, sans les factures annulées", async () => {
     // Jusqu'en novembre 2026 : 10 000 + 20 000 + 30 000 (la facture de 40 000 est annulée, celle de décembre est hors période) pour 2 clients
     const v = await avecEntreprise(A, (tx) => lireValeurClient12Mois(tx, A, "2026-11"));
-    expect(v).toEqual({ chiffreAffaires: 60_000, clients: 2, valeurMoyenne: 30_000 });
+    expect(v).toMatchObject({ chiffreAffaires: 60_000, clients: 2, valeurMoyenne: 30_000 });
+    // Aucune ligne de facture ni coût de produit dans ce jeu de données : la marge n'est pas calculable (jamais inventée).
+    expect(v.marge.tauxMarge).toBeNull();
   });
 
   describe("désinscription des messages marketing", () => {

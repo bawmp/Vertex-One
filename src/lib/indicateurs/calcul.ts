@@ -75,6 +75,28 @@ export function etapeLaPlusFaible(p: PassageEtape[]): PassageEtape | null {
   return connus.reduce((pire, x) => ((x.taux as number) < (pire.taux as number) ? x : pire));
 }
 
+/**
+ * Marge brute (2026-12-14) : seules les lignes de facture dont le coût est CONNU (produit avec un coût moyen ou un prix d'achat renseigné) entrent dans le
+ * calcul ; une ligne sans produit ou sans coût n'est jamais « supposée à 100 % de marge ». `couverture` dit quelle part du chiffre d'affaires a pu être calculée.
+ */
+export type MargeBrute = { tauxMarge: number | null; marge: number; couverture: number };
+
+export function calculerMarge(p: { caLignes: number; caAvecCout: number; cout: number }): MargeBrute {
+  if (p.caAvecCout <= 0) return { tauxMarge: null, marge: 0, couverture: 0 };
+  const marge = p.caAvecCout - p.cout;
+  return {
+    tauxMarge: Math.round((marge / p.caAvecCout) * 1000) / 10,
+    marge,
+    couverture: p.caLignes > 0 ? Math.min(100, Math.round((p.caAvecCout / p.caLignes) * 1000) / 10) : 0,
+  };
+}
+
+/** Valeur d'un client calculée sur la marge : la valeur sur chiffre d'affaires × le taux de marge connu. Nulle si l'un des deux manque. */
+export function valeurSurMarge(valeurClient: number | null, tauxMarge: number | null): number | null {
+  if (valeurClient === null || tauxMarge === null) return null;
+  return Math.round(valeurClient * (tauxMarge / 100));
+}
+
 export type VerdictValeurClient = "SAIN" | "SOUS_LA_REGLE" | "INCONNU";
 /** Règle de santé du cours : la valeur d'un client doit valoir au moins 3 fois ce que coûte son acquisition. */
 export const RATIO_SANTE = 3;

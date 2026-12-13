@@ -229,6 +229,11 @@ export const entreprise = pgTable("entreprise", {
   sequenceProspectsActive: boolean("sequence_prospects_active").notNull().default(false),
   sequenceProspectsDelais: text("sequence_prospects_delais").notNull().default("3,7,14"),
   sequenceProspectsPlafond: integer("sequence_prospects_plafond").notNull().default(30),
+  // Séquence de bienvenue (2026-12-14) : e-mails envoyés aux NOUVEAUX leads (qui ont donné leur accord) aux jours indiqués (« 0,2,4,7,10 » = le jour même,
+  // puis 2, 4, 7 et 10 jours après). Désactivée par défaut, plafonnée par jour, jamais activée par du code.
+  sequenceBienvenueActive: boolean("sequence_bienvenue_active").notNull().default(false),
+  sequenceBienvenueDelais: text("sequence_bienvenue_delais").notNull().default("0,2,4,7,10"),
+  sequenceBienvenuePlafond: integer("sequence_bienvenue_plafond").notNull().default(30),
   // Premier mois de l'exercice comptable (priorité 4.6) : 1 = année civile. Modifiable tant qu'aucun exercice n'est clôturé.
   moisDebutExercice: integer("mois_debut_exercice").notNull().default(1),
   // Réglage de l'Administrateur : les Managers voient les données de toute l'entreprise (modules métier seulement, voir
@@ -651,6 +656,9 @@ export const emailEnvoye = pgTable(
     sujet: text("sujet").notNull(),
     corpsHtml: text("corps_html").notNull(),
     piecesJointes: json("pieces_jointes").notNull().$type<{ nom: string; taille: number }[]>().default([]),
+    // Suivi des ouvertures et des clics (2026-12-14) : la campagne d'origine et l'identifiant de l'e-mail chez Resend (relié aux événements reçus).
+    campagneId: text("campagne_id"),
+    resendId: text("resend_id"),
     // « DEVIS », « FACTURE », « RELANCE », « CAMPAGNE », « DOCUMENT », « EMAIL »… (libellé libre côté code).
     type: text("type").notNull().default("EMAIL"),
     envoyeLe: timestamp("envoye_le").notNull().defaultNow(),
@@ -943,6 +951,15 @@ export const lead = pgTable(
     // Désinscription des messages marketing (2026-12-13) : posée par le lien de désinscription de l'e-mail ou à la main. Un prospect désinscrit ne
     // reçoit plus aucune relance automatique ni envoi groupé. Nul = a le droit d'être contacté.
     marketingDesinscritLe: timestamp("marketing_desinscrit_le"),
+    // Accord de recevoir des messages marketing (2026-12-14) : posé à la création quand la personne a elle-même rempli un formulaire (One Form, page
+    // d'atterrissage, API externe, publicité à formulaire), ou quand l'équipe coche « elle a accepté » ; nul = accord inconnu. La séquence de bienvenue
+    // ne s'adresse qu'à ceux qui l'ont donné.
+    consentementMarketingLe: timestamp("consentement_marketing_le"),
+    // Séquence de bienvenue : même principe que la relance automatique des prospects qualifiés (étape, dernier envoi, arrêt et son motif).
+    bienvenueEtape: integer("bienvenue_etape").notNull().default(0),
+    bienvenueDerniereLe: timestamp("bienvenue_derniere_le"),
+    bienvenueArreteeLe: timestamp("bienvenue_arretee_le"),
+    bienvenueArretMotif: text("bienvenue_arret_motif"), // "a_repondu" | "qualifie" | "desinscrit" | "manuel"
     creeLe: timestamp("cree_le").notNull().defaultNow(),
   },
   (table) => [
@@ -1042,6 +1059,8 @@ export const contact = pgTable(
     // Désinscription des messages marketing (2026-12-13) : un contact désinscrit est ignoré par les campagnes (e-mail et WhatsApp). Les documents
     // qu'on lui doit (devis, facture, relance de paiement) continuent de partir : ce ne sont pas des messages marketing.
     marketingDesinscritLe: timestamp("marketing_desinscrit_le"),
+    // Accord de recevoir des messages marketing (2026-12-14) : repris du prospect à sa conversion, ou coché par l'équipe ; nul = accord inconnu.
+    consentementMarketingLe: timestamp("consentement_marketing_le"),
     creeLe: timestamp("cree_le").notNull().defaultNow(),
   },
   (table) => [
@@ -4933,6 +4952,9 @@ export const campagne = pgTable(
     nbEnvoyes: integer("nb_envoyes"),
     nbIgnoresDesinscrits: integer("nb_ignores_desinscrits"),
     nbSansAdresse: integer("nb_sans_adresse"),
+    // « Seulement ceux qui ont donné leur accord » (2026-12-14) : écarte les contacts dont l'accord est inconnu.
+    consentementRequis: boolean("consentement_requis").notNull().default(false),
+    nbSansAccord: integer("nb_sans_accord"),
     creeParId: text("cree_par_id")
       .notNull()
       .references(() => utilisateur.id),
@@ -5836,6 +5858,114 @@ export const indicateurMensuel = pgTable(
   (table) => [
     uniqueIndex("indicateur_mensuel_entreprise_mois_unique").on(table.entrepriseId, table.mois),
     index("indicateur_mensuel_entreprise_idx").on(table.entrepriseId),
+    pgPolicy("isolation_entreprise", {
+      for: "all",
+      using: sql`${table.entrepriseId} = current_setting('app.entreprise_id', true)`,
+      withCheck: sql`${table.entrepriseId} = current_setting('app.entreprise_id', true)`,
+    }),
+  ]
+).enableRLS();
+
+/** Étiquette libre (2026-12-14) : un mot-clé de couleur que l'équipe pose sur ses contacts (« VIP », « À relancer », « Boutique »…). Nom unique par entreprise. */
+export const etiquette = pgTable(
+  "etiquette",
+  {
+    id: text("id").primaryKey().$defaultFn(() => createId()),
+    entrepriseId: text("entreprise_id")
+      .notNull()
+      .references(() => entreprise.id),
+    nom: text("nom").notNull(),
+    couleur: text("couleur").notNull().default("BLEU"),
+    creeLe: timestamp("cree_le").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("etiquette_entreprise_nom_unique").on(table.entrepriseId, table.nom),
+    index("etiquette_entreprise_idx").on(table.entrepriseId),
+    pgPolicy("isolation_entreprise", {
+      for: "all",
+      using: sql`${table.entrepriseId} = current_setting('app.entreprise_id', true)`,
+      withCheck: sql`${table.entrepriseId} = current_setting('app.entreprise_id', true)`,
+    }),
+  ]
+).enableRLS();
+
+export const contactEtiquette = pgTable(
+  "contact_etiquette",
+  {
+    id: text("id").primaryKey().$defaultFn(() => createId()),
+    entrepriseId: text("entreprise_id")
+      .notNull()
+      .references(() => entreprise.id),
+    contactId: text("contact_id")
+      .notNull()
+      .references(() => contact.id, { onDelete: "cascade" }),
+    etiquetteId: text("etiquette_id")
+      .notNull()
+      .references(() => etiquette.id, { onDelete: "cascade" }),
+    creeLe: timestamp("cree_le").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("contact_etiquette_unique").on(table.contactId, table.etiquetteId),
+    index("contact_etiquette_entreprise_idx").on(table.entrepriseId),
+    index("contact_etiquette_etiquette_idx").on(table.etiquetteId),
+    pgPolicy("isolation_entreprise", {
+      for: "all",
+      using: sql`${table.entrepriseId} = current_setting('app.entreprise_id', true)`,
+      withCheck: sql`${table.entrepriseId} = current_setting('app.entreprise_id', true)`,
+    }),
+  ]
+).enableRLS();
+
+/**
+ * Suivi des e-mails chez Resend (2026-12-14) : relie l'identifiant d'un e-mail chez le prestataire à l'entreprise et à l'e-mail enregistré. Le webhook de Resend
+ * est anonyme : il retrouve l'entreprise par cet identifiant (lecture permise seulement quand `app.entreprise_id` n'est pas positionné, même modèle que
+ * `lien_desinscription`), puis écrit l'événement via `avecEntreprise()`.
+ */
+export const suiviEmailResend = pgTable(
+  "suivi_email_resend",
+  {
+    id: text("id").primaryKey().$defaultFn(() => createId()),
+    entrepriseId: text("entreprise_id")
+      .notNull()
+      .references(() => entreprise.id),
+    resendId: text("resend_id").notNull().unique(),
+    emailEnvoyeId: text("email_envoye_id").notNull(),
+    campagneId: text("campagne_id"),
+    creeLe: timestamp("cree_le").notNull().defaultNow(),
+  },
+  (table) => [
+    index("suivi_email_resend_entreprise_idx").on(table.entrepriseId),
+    pgPolicy("lecture_par_identifiant_ou_entreprise", {
+      for: "select",
+      using: sql`${table.entrepriseId} = current_setting('app.entreprise_id', true) OR nullif(current_setting('app.entreprise_id', true), '') IS NULL`,
+    }),
+    pgPolicy("ecriture_entreprise", {
+      for: "insert",
+      withCheck: sql`${table.entrepriseId} = current_setting('app.entreprise_id', true)`,
+    }),
+  ]
+).enableRLS();
+
+/** Événement reçu de Resend pour un e-mail (2026-12-14) : ouvert, clic, rebond (non livré) ou plainte (marqué comme indésirable). */
+export const evenementEmail = pgTable(
+  "evenement_email",
+  {
+    id: text("id").primaryKey().$defaultFn(() => createId()),
+    entrepriseId: text("entreprise_id")
+      .notNull()
+      .references(() => entreprise.id),
+    emailEnvoyeId: text("email_envoye_id").notNull(),
+    campagneId: text("campagne_id"),
+    type: text("type").notNull(), // OUVERT | CLIC | REBOND | PLAINTE
+    lien: text("lien"),
+    // Identifiant de l'événement chez Resend : un événement rejoué (Resend réessaie) n'est jamais compté deux fois.
+    evenementResendId: text("evenement_resend_id"),
+    creeLe: timestamp("cree_le").notNull().defaultNow(),
+  },
+  (table) => [
+    index("evenement_email_entreprise_idx").on(table.entrepriseId),
+    index("evenement_email_campagne_idx").on(table.campagneId),
+    uniqueIndex("evenement_email_resend_unique").on(table.evenementResendId),
     pgPolicy("isolation_entreprise", {
       for: "all",
       using: sql`${table.entrepriseId} = current_setting('app.entreprise_id', true)`,

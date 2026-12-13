@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
-import { eq, desc, and, isNotNull, count } from "drizzle-orm";
+import { eq, desc, and, isNotNull, count, sql } from "drizzle-orm";
 import { Megaphone, Lock } from "lucide-react";
 import { avecEntreprise } from "@/db/client";
-import { entreprise, campagne, pageAtterrissage, lienDesinscription } from "@/db/schema";
+import { entreprise, campagne, pageAtterrissage, lienDesinscription, etiquette, evenementEmail } from "@/db/schema";
 import { recupererUtilisateurConnecte } from "@/lib/session";
 import { peut } from "@/lib/permissions";
 import { disponibleAddon } from "@/lib/plans";
@@ -42,7 +42,24 @@ export default async function PageMarketing() {
       .where(and(eq(lienDesinscription.entrepriseId, utilisateurConnecte.entrepriseId), isNotNull(lienDesinscription.campagneId), isNotNull(lienDesinscription.utiliseLe)))
       .groupBy(lienDesinscription.campagneId);
     const parCampagne = new Map(desinscriptions.map((d) => [d.campagneId, Number(d.n)]));
-    return { actif: true as const, campagnes: campagnes.map((c) => ({ ...c, desinscrits: parCampagne.get(c.id) ?? 0 })), pages };
+    // Ouvertures, clics, rebonds et plaintes par campagne (e-mails reçus de Resend) : personnes distinctes, jamais le nombre brut d'événements.
+    const evenements = await tx
+      .select({ campagneId: evenementEmail.campagneId, type: evenementEmail.type, n: sql<number>`count(distinct ${evenementEmail.emailEnvoyeId})::int` })
+      .from(evenementEmail)
+      .where(and(eq(evenementEmail.entrepriseId, utilisateurConnecte.entrepriseId), isNotNull(evenementEmail.campagneId)))
+      .groupBy(evenementEmail.campagneId, evenementEmail.type);
+    const suiviParCampagne = new Map<string, Record<string, number>>();
+    for (const ev of evenements) suiviParCampagne.set(ev.campagneId as string, { ...(suiviParCampagne.get(ev.campagneId as string) ?? {}), [ev.type]: Number(ev.n) });
+    const etiquettes = await tx.select({ id: etiquette.id, nom: etiquette.nom }).from(etiquette).where(eq(etiquette.entrepriseId, utilisateurConnecte.entrepriseId)).orderBy(etiquette.nom);
+    return {
+      actif: true as const,
+      etiquettes,
+      campagnes: campagnes.map((c) => {
+        const s = suiviParCampagne.get(c.id) ?? {};
+        return { ...c, desinscrits: parCampagne.get(c.id) ?? 0, ouverts: s.OUVERT ?? 0, cliques: s.CLIC ?? 0, rebonds: s.REBOND ?? 0, plaintes: s.PLAINTE ?? 0 };
+      }),
+      pages,
+    };
   });
 
   const peutCreer = peut(utilisateurConnecte, "MARKETING", "CREER");
@@ -68,7 +85,7 @@ export default async function PageMarketing() {
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-medium text-muted-foreground">Campagnes</h2>
-              {peutCreer ? <FormulaireCampagne /> : null}
+              {peutCreer ? <FormulaireCampagne etiquettes={donnees.etiquettes} /> : null}
             </div>
             <ListeCampagnes campagnes={donnees.campagnes} peutEnvoyer={peutModifier} />
           </div>

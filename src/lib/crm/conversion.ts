@@ -39,6 +39,9 @@ export async function convertirLead(
       email: leLead.email,
       assigneAId: leLead.assigneAId,
       espaceClientUrl: leLead.espaceClientUrl,
+      // L'accord de recevoir des messages (et une désinscription éventuelle) suivent la personne : elle ne redevient jamais « abonnée » en devenant cliente.
+      consentementMarketingLe: leLead.consentementMarketingLe,
+      marketingDesinscritLe: leLead.marketingDesinscritLe,
     })
     .returning({ id: contact.id });
 

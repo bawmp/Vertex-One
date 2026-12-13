@@ -1359,6 +1359,13 @@
       "when": 1797148800000,
       "tag": "0193_desinscription_indicateurs",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1797235200000,
+      "tag": "0194_bienvenue_etiquettes_suivi_email",
+      "breakpoints": true
     }
   ]
 }

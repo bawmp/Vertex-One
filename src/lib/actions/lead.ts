@@ -49,7 +49,7 @@ export async function creerLead(_etat: EtatLead, formData: FormData): Promise<Et
   const [nouveauLead] = await avecEntreprise(utilisateurConnecte.entrepriseId, (tx) =>
     tx
       .insert(lead)
-      .values({ entrepriseId: utilisateurConnecte.entrepriseId, nom, societeCliente, telephone, email: email || undefined, notes, assigneAId: utilisateurConnecte.utilisateurId })
+      .values({ entrepriseId: utilisateurConnecte.entrepriseId, nom, societeCliente, telephone, email: email || undefined, notes, assigneAId: utilisateurConnecte.utilisateurId, consentementMarketingLe: formData.get("consentement") === "on" ? new Date() : null })
       .returning({ id: lead.id })
   );
 
@@ -74,7 +74,7 @@ export async function changerStatutLead(leadId: string, statut: (typeof statutLe
     const nouvellementQualifie = statut === "QUALIFIE" && !ligne.qualifieLe;
     await tx
       .update(lead)
-      .set({ statut, qualifieLe, ...(nouvellementQualifie ? { sequenceEtape: 0, sequenceDerniereLe: null, sequenceArreteeLe: null, sequenceArretMotif: null } : {}) })
+      .set({ statut, qualifieLe, ...(nouvellementQualifie ? { sequenceEtape: 0, sequenceDerniereLe: null, sequenceArreteeLe: null, sequenceArretMotif: null } : {}), ...(statut === "QUALIFIE" && !ligne.bienvenueArreteeLe ? { bienvenueArreteeLe: new Date(), bienvenueArretMotif: "qualifie" } : {}) })
       .where(eq(lead.id, leadId));
   });
 

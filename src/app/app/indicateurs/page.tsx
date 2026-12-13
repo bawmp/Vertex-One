@@ -6,7 +6,7 @@ import { recupererUtilisateurConnecte } from "@/lib/session";
 import { Card } from "@/components/ui/card";
 import { formaterFCFA } from "@/lib/facturation/calcul";
 import { getT } from "@/lib/i18n/langue";
-import { etapeLaPlusFaible, moisDeDouala, moisPrecedent, moisSuivant, moisValide, moyenne, passages, pourcentage, ratioValeurCac, variation, verdictValeurCac, type EtapeEntonnoir } from "@/lib/indicateurs/calcul";
+import { etapeLaPlusFaible, moisDeDouala, moisPrecedent, moisSuivant, moisValide, moyenne, passages, pourcentage, ratioValeurCac, valeurSurMarge, variation, verdictValeurCac, type EtapeEntonnoir } from "@/lib/indicateurs/calcul";
 import { lireIndicateursMois, lireSerieMensuelle, lireValeurClient12Mois, type IndicateursMois } from "@/lib/indicateurs/lecture";
 import { CarteIndicateur } from "./carte-indicateur";
 import { EntonnoirVisuel, type EtapeVisuelle } from "./entonnoir-visuel";
@@ -88,6 +88,8 @@ export default async function PageIndicateurs({ searchParams }: { searchParams: 
   const conversion = (i: IndicateursMois) => pourcentage(i.nouveauxClients, i.visiteurs !== null && i.visiteurs > 0 ? i.visiteurs : i.leadsCrees);
   const ratio = ratioValeurCac(valeurClient.valeurMoyenne, cac(actuel));
   const verdict = verdictValeurCac(ratio);
+  const valeurSurMargeClient = valeurSurMarge(valeurClient.valeurMoyenne, valeurClient.marge.tauxMarge);
+  const ratioMarge = ratioValeurCac(valeurSurMargeClient, cac(actuel));
 
   const libelleMois = new Intl.DateTimeFormat(t.locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${mois}-15T12:00:00Z`));
   const peutAvancer = moisSuivant(mois) <= courant;
@@ -169,9 +171,10 @@ export default async function PageIndicateurs({ searchParams }: { searchParams: 
       </Section>
 
       <Section id="titre-rentabilite" titre={t("La rentabilité")} Icone={PiggyBank} couleur="bg-amber-500/10 text-amber-700 dark:text-amber-400">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <CarteIndicateur accent="ambre" libelle={t("Dépenses de publicité")} valeur={fcfa(actuel.depensesMarketing)} aide={actuel.depensesMarketing === null ? t("À saisir ci-dessous") : t("Saisi à la main")} formule={t("Le chiffre que vous saisissez en bas de page.")} conseil={t("Mesurez chaque publicité : gardez celles qui apportent des clients, arrêtez les autres.")} />
           <CarteIndicateur accent="ambre" libelle={t("Coût d'un nouveau client (CAC)")} valeur={fcfa(cac(actuel))} aide={t("Publicité ÷ nouveaux clients")} variationPct={variation(cac(actuel), cac(precedent))} meilleurSiHausse={false} formule={t("Dépenses de publicité ÷ nombre de nouveaux clients.")} conseil={t("Meilleur ciblage, meilleure offre, plus de parrainage : un client qui en amène un autre ne coûte rien.")} />
+          <CarteIndicateur accent="ambre" libelle={t("Marge brute (12 mois)")} valeur={valeurClient.marge.tauxMarge === null ? "—" : `${valeurClient.marge.tauxMarge.toString().replace(".", ",")} %`} aide={valeurClient.marge.tauxMarge === null ? t("Aucun produit avec un coût renseigné") : t("Calculée sur {couverture} % de vos ventes", { couverture: valeurClient.marge.couverture.toString().replace(".", ",") })} formule={t("(Prix de vente − coût du produit) ÷ prix de vente, sur les lignes de facture dont le produit a un coût moyen ou un prix d'achat renseigné. Les lignes sans coût connu ne sont jamais comptées.")} conseil={t("Renseignez le prix d'achat de vos produits pour couvrir toutes vos ventes ; relevez vos prix ou négociez vos achats si la marge est faible.")} />
           <CarteIndicateur accent="ambre" libelle={t("Valeur d'un client (12 mois)")} valeur={fcfa(valeurClient.valeurMoyenne)} aide={t("Chiffre d'affaires des 12 derniers mois ÷ clients")} formule={t("Chiffre d'affaires des 12 derniers mois ÷ nombre de clients différents.")} conseil={t("Faites racheter : suivi après achat, offres de retour, abonnements.")} />
         </div>
         <Card className={`gap-1 p-4 ${verdict === "SAIN" ? "border-emerald-600/30" : verdict === "SOUS_LA_REGLE" ? "border-amber-600/40" : ""}`}>
@@ -186,7 +189,13 @@ export default async function PageIndicateurs({ searchParams }: { searchParams: 
                 ? t("Sous la règle des 3 : vous dépensez trop pour trouver vos clients, ou ils ne reviennent pas assez. Travaillez la fidélisation (suivi après achat, parrainage) et le coût de la publicité.")
                 : t("Pour calculer ce rapport, saisissez vos dépenses de publicité du mois et vérifiez qu'au moins un nouveau client a été facturé.")}
           </p>
-          <p className="text-xs text-muted-foreground">{t("Calcul sur le chiffre d'affaires, pas sur la marge : si vos produits ont une marge faible, la vraie rentabilité est plus basse.")}</p>
+          {valeurSurMargeClient !== null ? (
+            <p className="text-sm">
+              {t("Sur la marge : un client vous rapporte environ {valeur} de marge brute en 12 mois", { valeur: fcfa(valeurSurMargeClient) })}
+              {ratioMarge !== null ? ` — ${t("rapport avec le coût d'acquisition : {ratio}", { ratio: ratioMarge.toString().replace(".", ",") })}` : ""}.
+            </p>
+          ) : null}
+          <p className="text-xs text-muted-foreground">{t("Le rapport principal ci-dessus est calculé sur le chiffre d'affaires ; la ligne « sur la marge » tient compte du coût de vos produits quand il est renseigné.")}</p>
         </Card>
       </Section>
 
