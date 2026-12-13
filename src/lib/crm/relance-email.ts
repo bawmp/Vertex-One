@@ -31,6 +31,8 @@ export type EnvoiEmailProspect = {
   expediteur: { nomExpediteur?: string; replyTo?: string };
   /** Ligne ajoutée au bas du message (e-mails automatiques : pourquoi il le reçoit, comment se désabonner). */
   pied?: string;
+  /** Lien de désinscription (2026-12-13) : ajouté au pied de l'e-mail et en en-tête `List-Unsubscribe`. Les e-mails automatiques en portent toujours un. */
+  lienDesinscription?: { url: string; libelle: string };
 };
 
 /**
@@ -41,7 +43,8 @@ export type EnvoiEmailProspect = {
 export async function envoyerEmailAuProspect(e: EnvoiEmailProspect): Promise<{ envoye: boolean; erreur?: string }> {
   const pieces = e.pieces ?? [];
   const entete = await enteteLogoEmail(e.entrepriseId);
-  const piedHtml = e.pied ? `<p style="margin-top:24px;font-size:12px;color:#6b7280">${echapperHtml(e.pied)}</p>` : "";
+  const lienHtml = e.lienDesinscription ? ` <a href="${echapperHtml(e.lienDesinscription.url)}" style="color:#6b7280">${echapperHtml(e.lienDesinscription.libelle)}</a>` : "";
+  const piedHtml = e.pied || lienHtml ? `<p style="margin-top:24px;font-size:12px;color:#6b7280">${echapperHtml(e.pied ?? "")}${lienHtml}</p>` : "";
   const html = entete + corpsVersHtml(e.message) + piedHtml;
 
   const { envoye, erreur } = await envoyerEmail({
@@ -49,6 +52,7 @@ export async function envoyerEmailAuProspect(e: EnvoiEmailProspect): Promise<{ e
     subject: e.objet,
     html,
     ...(pieces.length > 0 ? { attachments: pieces } : {}),
+    ...(e.lienDesinscription ? { headers: { "List-Unsubscribe": `<${e.lienDesinscription.url}>` } } : {}),
     ...e.expediteur,
   });
   if (!envoye) return { envoye: false, erreur };

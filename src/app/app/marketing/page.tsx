@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, isNotNull, count } from "drizzle-orm";
 import { Megaphone, Lock } from "lucide-react";
 import { avecEntreprise } from "@/db/client";
-import { entreprise, campagne, pageAtterrissage } from "@/db/schema";
+import { entreprise, campagne, pageAtterrissage, lienDesinscription } from "@/db/schema";
 import { recupererUtilisateurConnecte } from "@/lib/session";
 import { peut } from "@/lib/permissions";
 import { disponibleAddon } from "@/lib/plans";
@@ -35,7 +35,14 @@ export default async function PageMarketing() {
       tx.select().from(pageAtterrissage).where(eq(pageAtterrissage.entrepriseId, utilisateurConnecte.entrepriseId)).orderBy(desc(pageAtterrissage.creeLe)),
     ]);
 
-    return { actif: true as const, campagnes, pages };
+    // Désinscriptions provoquées par chaque campagne (le lien de désinscription d'un e-mail de campagne est rattaché à cette campagne).
+    const desinscriptions = await tx
+      .select({ campagneId: lienDesinscription.campagneId, n: count() })
+      .from(lienDesinscription)
+      .where(and(eq(lienDesinscription.entrepriseId, utilisateurConnecte.entrepriseId), isNotNull(lienDesinscription.campagneId), isNotNull(lienDesinscription.utiliseLe)))
+      .groupBy(lienDesinscription.campagneId);
+    const parCampagne = new Map(desinscriptions.map((d) => [d.campagneId, Number(d.n)]));
+    return { actif: true as const, campagnes: campagnes.map((c) => ({ ...c, desinscrits: parCampagne.get(c.id) ?? 0 })), pages };
   });
 
   const peutCreer = peut(utilisateurConnecte, "MARKETING", "CREER");

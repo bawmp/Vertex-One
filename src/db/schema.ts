@@ -940,6 +940,9 @@ export const lead = pgTable(
     sequenceDerniereLe: timestamp("sequence_derniere_le"),
     sequenceArreteeLe: timestamp("sequence_arretee_le"),
     sequenceArretMotif: text("sequence_arret_motif"), // "a_repondu" | "manuel"
+    // Désinscription des messages marketing (2026-12-13) : posée par le lien de désinscription de l'e-mail ou à la main. Un prospect désinscrit ne
+    // reçoit plus aucune relance automatique ni envoi groupé. Nul = a le droit d'être contacté.
+    marketingDesinscritLe: timestamp("marketing_desinscrit_le"),
     creeLe: timestamp("cree_le").notNull().defaultNow(),
   },
   (table) => [
@@ -1036,6 +1039,9 @@ export const contact = pgTable(
     // Section analytique par défaut (priorité 4.5 suite) : les factures et reçus de ce client y sont rattachés à leur création.
     sectionAnalytiqueId: text("section_analytique_id").references((): AnyPgColumn => sectionAnalytique.id, { onDelete: "set null" }),
     listePrixId: text("liste_prix_id").references((): AnyPgColumn => listePrix.id, { onDelete: "set null" }),
+    // Désinscription des messages marketing (2026-12-13) : un contact désinscrit est ignoré par les campagnes (e-mail et WhatsApp). Les documents
+    // qu'on lui doit (devis, facture, relance de paiement) continuent de partir : ce ne sont pas des messages marketing.
+    marketingDesinscritLe: timestamp("marketing_desinscrit_le"),
     creeLe: timestamp("cree_le").notNull().defaultNow(),
   },
   (table) => [
@@ -4921,6 +4927,12 @@ export const campagne = pgTable(
     segment: json("segment").notNull().$type<{ statut?: string; sansProjetDepuisJours?: number }>(),
     statut: statutCampagne("statut").notNull().default("BROUILLON"),
     envoyeeLe: timestamp("envoyee_le"),
+    // Bilan de l'envoi (2026-12-13) : à qui la campagne était destinée, combien de messages sont partis, combien de contacts ont été ignorés parce
+    // qu'ils s'étaient désinscrits ou n'avaient pas d'adresse. Nuls pour une campagne envoyée avant ce suivi.
+    nbCibles: integer("nb_cibles"),
+    nbEnvoyes: integer("nb_envoyes"),
+    nbIgnoresDesinscrits: integer("nb_ignores_desinscrits"),
+    nbSansAdresse: integer("nb_sans_adresse"),
     creeParId: text("cree_par_id")
       .notNull()
       .references(() => utilisateur.id),
@@ -5757,6 +5769,77 @@ export const lienClientDocument = pgTable(
     pgPolicy("suppression_entreprise", {
       for: "delete",
       using: sql`${table.entrepriseId} = current_setting('app.entreprise_id', true)`,
+    }),
+  ]
+).enableRLS();
+
+/**
+ * Lien de désinscription (2026-12-13) : le jeton, unique secret de la page publique « Se désinscrire », rattaché à UN prospect (lead) ou UN contact
+ * et, pour une campagne, à cette campagne (pour compter les désinscriptions qu'elle a provoquées). Même modèle que `lien_client_document` : lecture
+ * anonyme permise seulement quand `app.entreprise_id` n'est pas positionné (résolution du jeton), jamais en écriture ; l'identifiant d'entreprise
+ * lu sert ensuite à tout relire via `avecEntreprise()`.
+ */
+export const lienDesinscription = pgTable(
+  "lien_desinscription",
+  {
+    id: text("id").primaryKey().$defaultFn(() => createId()),
+    entrepriseId: text("entreprise_id")
+      .notNull()
+      .references(() => entreprise.id),
+    jeton: text("jeton").notNull().unique(),
+    leadId: text("lead_id").references(() => lead.id, { onDelete: "cascade" }),
+    contactId: text("contact_id").references(() => contact.id, { onDelete: "cascade" }),
+    campagneId: text("campagne_id").references(() => campagne.id, { onDelete: "cascade" }),
+    creeLe: timestamp("cree_le").notNull().defaultNow(),
+    utiliseLe: timestamp("utilise_le"),
+  },
+  (table) => [
+    index("lien_desinscription_entreprise_idx").on(table.entrepriseId),
+    index("lien_desinscription_campagne_idx").on(table.campagneId),
+    pgPolicy("lecture_par_jeton_ou_entreprise", {
+      for: "select",
+      using: sql`${table.entrepriseId} = current_setting('app.entreprise_id', true) OR nullif(current_setting('app.entreprise_id', true), '') IS NULL`,
+    }),
+    pgPolicy("ecriture_entreprise", {
+      for: "insert",
+      withCheck: sql`${table.entrepriseId} = current_setting('app.entreprise_id', true)`,
+    }),
+    pgPolicy("modification_entreprise", {
+      for: "update",
+      using: sql`${table.entrepriseId} = current_setting('app.entreprise_id', true)`,
+      withCheck: sql`${table.entrepriseId} = current_setting('app.entreprise_id', true)`,
+    }),
+    pgPolicy("suppression_entreprise", {
+      for: "delete",
+      using: sql`${table.entrepriseId} = current_setting('app.entreprise_id', true)`,
+    }),
+  ]
+).enableRLS();
+
+/**
+ * Chiffres saisis à la main pour les indicateurs commerciaux (2026-12-13) : ce que Vertex One ne peut pas deviner — le nombre de visiteurs (ou de
+ * messages reçus) du mois et les dépenses de publicité. Une ligne par entreprise et par mois (`mois` = AAAA-MM). Saisis par l'Administrateur.
+ */
+export const indicateurMensuel = pgTable(
+  "indicateur_mensuel",
+  {
+    id: text("id").primaryKey().$defaultFn(() => createId()),
+    entrepriseId: text("entreprise_id")
+      .notNull()
+      .references(() => entreprise.id),
+    mois: text("mois").notNull(),
+    visiteurs: integer("visiteurs"),
+    depensesMarketing: integer("depenses_marketing"),
+    modifieLe: timestamp("modifie_le").notNull().defaultNow(),
+    modifieParId: text("modifie_par_id").references(() => utilisateur.id),
+  },
+  (table) => [
+    uniqueIndex("indicateur_mensuel_entreprise_mois_unique").on(table.entrepriseId, table.mois),
+    index("indicateur_mensuel_entreprise_idx").on(table.entrepriseId),
+    pgPolicy("isolation_entreprise", {
+      for: "all",
+      using: sql`${table.entrepriseId} = current_setting('app.entreprise_id', true)`,
+      withCheck: sql`${table.entrepriseId} = current_setting('app.entreprise_id', true)`,
     }),
   ]
 ).enableRLS();

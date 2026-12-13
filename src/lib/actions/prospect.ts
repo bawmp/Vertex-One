@@ -17,6 +17,7 @@ import { convertirLead } from "@/lib/crm/conversion";
 import { transfererProspect } from "@/lib/crm/transfert-prospect";
 import { alerterParEmail } from "@/lib/notifications/equipe";
 import { envoyerEmailAuProspect, honorerRappel } from "@/lib/crm/relance-email";
+import { obtenirOuCreerLienDesinscription, urlDesinscription } from "@/lib/marketing/desinscription";
 import { LONGUEUR_MAX_RELANCE, NB_MAX_ENVOIS_GROUPES, lienWhatsApp, remplirModeleRelance } from "@/lib/crm/prospects";
 import { DELAI_MAX_JOURS, PLAFOND_MAX, ecrireDelais, lireDelais } from "@/lib/crm/sequence-prospects";
 import { aujourdhuiDouala, ajouterJours, estJourValide } from "@/lib/facturation/promesse-regles";
@@ -135,6 +136,7 @@ export async function relancerProspectsParEmail(_etat: EtatEnvoiGroupe, formData
     for (const id of ids) {
       const p = await prospectAccessible(tx, utilisateurConnecte, id);
       if (!p) ignores.push({ nom: t("Prospect introuvable"), raison: t("Introuvable, hors de votre portée ou déjà client.") });
+      else if (p.marketingDesinscritLe) ignores.push({ nom: p.nom, raison: t("Désinscrit des messages marketing.") });
       else if (!p.email) ignores.push({ nom: p.nom, raison: t("Pas d'adresse e-mail.") });
       else aEnvoyer.push({ id: p.id, nom: p.nom, email: p.email, rappelLe: p.rappelLe });
     }
@@ -146,6 +148,8 @@ export async function relancerProspectsParEmail(_etat: EtatEnvoiGroupe, formData
   const echecs: RaisonNonEnvoye[] = [];
   for (const p of preparation.aEnvoyer) {
     const valeurs = { nom: p.nom, entreprise: entrepriseNom };
+    // Un envoi groupé est un message de masse : chaque e-mail porte le lien de désinscription du prospect.
+    const jeton = await avecEntreprise(utilisateurConnecte.entrepriseId, (tx) => obtenirOuCreerLienDesinscription(tx, utilisateurConnecte.entrepriseId, { leadId: p.id }));
     const r = await envoyerEmailAuProspect({
       entrepriseId: utilisateurConnecte.entrepriseId,
       leadId: p.id,
@@ -153,6 +157,7 @@ export async function relancerProspectsParEmail(_etat: EtatEnvoiGroupe, formData
       destinataire: p.email,
       objet: remplirModeleRelance(d.objet, valeurs),
       message: remplirModeleRelance(d.message, valeurs),
+      lienDesinscription: { url: urlDesinscription(jeton), libelle: t("Se désinscrire en un clic") },
       pieces: pieces.pieces,
       auteurId: utilisateurConnecte.utilisateurId,
       automatique: false,

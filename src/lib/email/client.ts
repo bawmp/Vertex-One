@@ -36,6 +36,7 @@ export async function envoyerEmail({
   attachments,
   nomExpediteur,
   replyTo,
+  headers,
 }: {
   to: string;
   subject: string;
@@ -43,13 +44,15 @@ export async function envoyerEmail({
   attachments?: { filename: string; content: Buffer }[];
   nomExpediteur?: string;
   replyTo?: string;
+  /** En-têtes ajoutés au message (ex. `List-Unsubscribe` d'un e-mail de masse). */
+  headers?: Record<string, string>;
 }): Promise<{ envoye: boolean; erreur?: string }> {
   if (!resend) {
     console.warn(`[email] RESEND_API_KEY non configurée — email non envoyé (destinataire: ${to}, sujet: "${subject}")`);
     return { envoye: false, erreur: "RESEND_API_KEY non configurée" };
   }
 
-  const { error } = await resend.emails.send({ from: formaterExpediteur(nomExpediteur), to, subject, html, attachments, ...(replyTo ? { replyTo } : {}) });
+  const { error } = await resend.emails.send({ from: formaterExpediteur(nomExpediteur), to, subject, html, attachments, ...(replyTo ? { replyTo } : {}), ...(headers ? { headers } : {}) });
 
   if (error) {
     console.error(`[email] échec d'envoi à ${to} :`, error.message);

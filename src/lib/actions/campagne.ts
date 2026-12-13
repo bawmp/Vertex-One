@@ -13,6 +13,8 @@ import { resoudreSegment, type Segment } from "@/lib/marketing/segments";
 import { envoyerEmail } from "@/lib/email/client";
 import { enteteLogoEmail } from "@/lib/email/logo";
 import { envoyerWhatsApp } from "@/lib/whatsapp/client";
+import { obtenirOuCreerLienDesinscription, piedDesinscriptionHtml, urlDesinscription } from "@/lib/marketing/desinscription";
+import { getT } from "@/lib/i18n/langue";
 import { journaliserEmailEnvoye } from "@/lib/crm/journaliser-email";
 
 const schemaCampagne = z.object({
@@ -74,6 +76,7 @@ export type EtatEnvoiCampagne = { erreur?: string; succes?: string } | null;
  * d'un canal externe non configuré n'est pas une erreur applicative.
  */
 export async function envoyerCampagne(campagneId: string): Promise<EtatEnvoiCampagne> {
+  const t = await getT();
   const utilisateurConnecte = await recupererUtilisateurConnecte();
   if (!utilisateurConnecte) redirect("/connexion");
   if (!peut(utilisateurConnecte, "MARKETING", "MODIFIER")) {
@@ -85,31 +88,46 @@ export async function envoyerCampagne(campagneId: string): Promise<EtatEnvoiCamp
     if (!laCampagne) return { erreur: "Campagne introuvable." };
     if (laCampagne.statut === "ENVOYEE") return { erreur: "Cette campagne a déjà été envoyée." };
 
-    const contacts = await resoudreSegment(tx, utilisateurConnecte.entrepriseId, laCampagne.segment);
-    if (contacts.length === 0) {
+    const tousLesContacts = await resoudreSegment(tx, utilisateurConnecte.entrepriseId, laCampagne.segment);
+    if (tousLesContacts.length === 0) {
       return { erreur: "Aucun contact ne correspond à ce segment pour le moment." };
     }
+    // Un contact désinscrit des messages marketing n'en reçoit plus aucun : il est écarté et compté (jamais envoyé « au cas où »).
+    const contacts = tousLesContacts.filter((c) => !c.marketingDesinscritLe);
+    const nbIgnoresDesinscrits = tousLesContacts.length - contacts.length;
+    let nbSansAdresse = 0;
 
     let envoyes = 0;
     const enteteLogo = await enteteLogoEmail(utilisateurConnecte.entrepriseId);
     for (const contact of contacts) {
       if (laCampagne.canal === "EMAIL") {
-        if (!contact.email) continue;
-        const html = enteteLogo + `<p>${laCampagne.contenu.replace(/\n/g, "</p><p>")}</p>`;
-        const { envoye } = await envoyerEmail({ to: contact.email, subject: laCampagne.nom, html });
+        if (!contact.email) {
+          nbSansAdresse++;
+          continue;
+        }
+        // Chaque e-mail de masse porte SON lien de désinscription (lié à cette campagne, pour compter les désinscriptions qu'elle provoque).
+        const jeton = await obtenirOuCreerLienDesinscription(tx, utilisateurConnecte.entrepriseId, { contactId: contact.id, campagneId });
+        const url = urlDesinscription(jeton);
+        const pied = piedDesinscriptionHtml(url, { pourquoi: t("Vous recevez ce message parce que vous êtes en relation avec nous."), lien: t("Se désinscrire") });
+        const html = enteteLogo + `<p>${laCampagne.contenu.replace(/\n/g, "</p><p>")}</p>` + pied;
+        const { envoye } = await envoyerEmail({ to: contact.email, subject: laCampagne.nom, html, headers: { "List-Unsubscribe": `<${url}>` } });
         if (envoye) {
           envoyes++;
           await journaliserEmailEnvoye(tx, { entrepriseId: utilisateurConnecte.entrepriseId, contactId: contact.id, auteurId: utilisateurConnecte.utilisateurId, sujet: laCampagne.nom, souche: { destinataire: contact.email, html, type: "CAMPAGNE" } });
         }
       } else {
-        const { envoye } = await envoyerWhatsApp(contact.telephone, laCampagne.contenu);
+        const { envoye } = await envoyerWhatsApp(contact.telephone, `${laCampagne.contenu}\n\n${t("Pour ne plus recevoir nos messages, répondez STOP.")}`);
         if (envoye) envoyes++;
       }
     }
 
-    await tx.update(campagne).set({ statut: "ENVOYEE", envoyeeLe: new Date() }).where(eq(campagne.id, campagneId));
+    await tx
+      .update(campagne)
+      .set({ statut: "ENVOYEE", envoyeeLe: new Date(), nbCibles: tousLesContacts.length, nbEnvoyes: envoyes, nbIgnoresDesinscrits, nbSansAdresse })
+      .where(eq(campagne.id, campagneId));
 
-    return { succes: `Campagne envoyée à ${envoyes}/${contacts.length} contact(s).` };
+    const ignores = nbIgnoresDesinscrits > 0 ? ` ${nbIgnoresDesinscrits} contact(s) désinscrit(s) ignoré(s).` : "";
+    return { succes: `Campagne envoyée à ${envoyes}/${contacts.length} contact(s).${ignores}` };
   });
 
   revalidatePath("/app/marketing");

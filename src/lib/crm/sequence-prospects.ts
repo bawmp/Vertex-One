@@ -20,7 +20,7 @@ export const ECART_MIN_APRES_RELANCE_JOURS = 2;
 /** Les modèles de la séquence, dans l'ordre : l'étape 1 est la prise de nouvelles, la dernière étape (3) est la « dernière relance ». */
 export const MODELES_SEQUENCE = ["prise-de-nouvelles", "rappel-demande", "derniere-relance"] as const;
 
-export type MotifArret = "a_repondu" | "manuel";
+export type MotifArret = "a_repondu" | "manuel" | "desinscrit";
 
 /** Ligne ajoutée au bas de chaque e-mail automatique : le prospect sait pourquoi il le reçoit et comment s'en défaire (sa réponse arrive à l'équipe). */
 export const PIED_EMAIL_AUTOMATIQUE = m("Vous recevez ce message parce que vous avez manifesté de l'intérêt pour nos services. Pour ne plus recevoir nos relances, répondez simplement « stop » à cet e-mail.");
@@ -61,6 +61,8 @@ export type ProspectSequence = {
   sequenceEtape: number;
   sequenceDerniereLe: Date | null;
   sequenceArreteeLe: Date | null;
+  /** Désinscription des messages marketing (2026-12-13) : un prospect désinscrit ne reçoit plus rien d'automatique. */
+  marketingDesinscritLe?: Date | null;
   /** Date de la relance la plus récente, tous canaux confondus (manuelles et automatiques). */
   derniereRelanceLe: Date | null;
 };
@@ -86,7 +88,7 @@ export function jourPrevuEtape(p: Pick<ProspectSequence, "qualifieLe" | "creeLe"
  */
 export function decider(p: ProspectSequence, delais: number[], maintenant: Date = new Date()): DecisionSequence {
   if (p.statut !== "QUALIFIE" || p.convertiLe) return { action: "NON_CONCERNE" };
-  if (p.sequenceArreteeLe) return { action: "ARRETEE", motif: "arret" };
+  if (p.sequenceArreteeLe || p.marketingDesinscritLe) return { action: "ARRETEE", motif: "arret" };
   if (p.sequenceEtape >= delais.length) return { action: "TERMINEE" };
   if (!p.email) return { action: "SANS_EMAIL" };
 
@@ -118,7 +120,7 @@ export type InfoAuto = {
 
 export function infoAuto(p: ProspectSequence & { sequenceArretMotif: string | null }, delais: number[], maintenant: Date = new Date()): InfoAuto {
   const d = decider(p, delais, maintenant);
-  const motif: MotifArret | null = p.sequenceArretMotif === "a_repondu" ? "a_repondu" : p.sequenceArretMotif === "manuel" ? "manuel" : null;
+  const motif: MotifArret | null = p.marketingDesinscritLe || p.sequenceArretMotif === "desinscrit" ? "desinscrit" : p.sequenceArretMotif === "a_repondu" ? "a_repondu" : p.sequenceArretMotif === "manuel" ? "manuel" : null;
   const base = { nbEtapes: delais.length, motif };
   if (d.action === "ENVOYER") return { ...base, action: d.action, jour: jourPrevuEtape(p, d.etape, delais), etape: d.etape + 1 };
   if (d.action === "ATTENDRE") return { ...base, action: d.action, jour: d.jour, etape: d.etape + 1 };

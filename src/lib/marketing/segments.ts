@@ -4,7 +4,7 @@ import { deal, contact, statutDeal } from "@/db/schema";
 import { dossiersSansProjetActif } from "@/lib/projets/indicateurs";
 
 export type Segment = { statut?: string; sansProjetDepuisJours?: number };
-export type ContactSegment = { id: string; nom: string; telephone: string; email: string | null };
+export type ContactSegment = { id: string; nom: string; telephone: string; email: string | null; marketingDesinscritLe: Date | null };
 
 /**
  * Docs/palier-6-*, section 2 : "le segment reste volontairement un simple
@@ -25,7 +25,7 @@ export type ContactSegment = { id: string; nom: string; telephone: string; email
 export async function resoudreSegment(tx: TransactionDrizzle, entrepriseId: string, segment: Segment): Promise<ContactSegment[]> {
   if (segment.statut && statutDeal.enumValues.includes(segment.statut as (typeof statutDeal.enumValues)[number])) {
     return tx
-      .select({ id: contact.id, nom: contact.nom, telephone: contact.telephone, email: contact.email })
+      .select({ id: contact.id, nom: contact.nom, telephone: contact.telephone, email: contact.email, marketingDesinscritLe: contact.marketingDesinscritLe })
       .from(deal)
       .innerJoin(contact, eq(deal.contactId, contact.id))
       .where(and(eq(deal.entrepriseId, entrepriseId), eq(deal.statut, segment.statut as (typeof statutDeal.enumValues)[number])));
@@ -40,7 +40,7 @@ export async function resoudreSegment(tx: TransactionDrizzle, entrepriseId: stri
     if (idsContacts.length === 0) return [];
 
     return tx
-      .select({ id: contact.id, nom: contact.nom, telephone: contact.telephone, email: contact.email })
+      .select({ id: contact.id, nom: contact.nom, telephone: contact.telephone, email: contact.email, marketingDesinscritLe: contact.marketingDesinscritLe })
       .from(contact)
       .where(inArray(contact.id, idsContacts));
   }

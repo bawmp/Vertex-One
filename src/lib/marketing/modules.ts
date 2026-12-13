@@ -55,6 +55,7 @@ export const MODULES_MARKETING: ModuleMarketing[] = [
     capacites: [
       m("Pièces jointes dans les emails écrits à un client depuis sa fiche (image, PDF, Word ou Excel, cinq fichiers au plus), contrôlées sur leur contenu réel"),
       m("Modèles de messages à envoyer à un client depuis sa fiche (ex. « votre profil est dans le bassin Entrée express », « votre biométrie est disponible »), modifiables, avec blocage de l'envoi tant qu'un élément à compléter reste entre crochets"),
+      m("Indicateurs commerciaux du mois, réservés à l'Administrateur : entonnoir de la visite au nouveau client, chiffre d'affaires, panier moyen, coût d'un nouveau client, rétention et rapport valeur d'un client ÷ coût d'acquisition, comparés au mois précédent"),
       m("Un espace « Prospects qualifiés » : un lead qualifié n'entre pas directement dans vos contacts, vous le relancez par e-mail ou sur WhatsApp (message déjà écrit, modèles modifiables) avec un historique et des rappels, puis vous le faites entrer dans vos contacts quand il devient client"),
       m("Relance des prospects qualifiés en série : écrivez le même message personnalisé à plusieurs prospects d'un coup, ou activez la relance automatique (désactivée par défaut) qui envoie des e-mails modèles aux dates choisies, avec un plafond par jour, jusqu'à ce que le prospect réponde ou devienne client"),
       m("Transfert d'un prospect : l'administrateur ou un manager confie un prospect à un collègue de l'entreprise, avec un message ; l'historique des relances suit le prospect et le collègue est prévenu par email"),
@@ -279,6 +280,7 @@ export const MODULES_MARKETING: ModuleMarketing[] = [
       m("Campagnes par email, ciblées par statut de prospect ou ancienneté d'inactivité — l'envoi par WhatsApp arrivera dans une prochaine mise à jour"),
       m("Pages d'atterrissage publiques pour capter de nouveaux prospects"),
       m("Automatisations prêtes à l'emploi — par exemple relancer un prospect resté sans réponse depuis 7 jours"),
+      m("Désinscription en un clic : chaque e-mail de campagne, d'envoi groupé et de relance automatique porte son lien, les contacts désinscrits sont ignorés, et chaque campagne affiche son bilan (envoyés, ignorés, désinscriptions)"),
     ],
   },
   {

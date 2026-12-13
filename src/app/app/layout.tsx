@@ -76,6 +76,7 @@ const MODULES_MENU: ItemMenu[] = [
         liens: [
           { libelle: m("Leads"), href: "/app/leads", Icone: UserPlus },
           { libelle: m("Prospects qualifiés"), href: "/app/prospects", Icone: UserCheck },
+          { libelle: m("Indicateurs"), href: "/app/indicateurs", Icone: BarChart3, reserveAdmin: true },
           { libelle: m("Contacts"), href: "/app/contacts", Icone: Users },
           { libelle: m("Comptes"), href: "/app/comptes", Icone: Building2 },
           { libelle: m("Deals"), href: "/app/deals", Icone: Handshake },

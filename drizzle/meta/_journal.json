@@ -1352,6 +1352,13 @@
       "when": 1797062400000,
       "tag": "0192_modele_message_biometrie",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1797148800000,
+      "tag": "0193_desinscription_indicateurs",
+      "breakpoints": true
     }
   ]
 }

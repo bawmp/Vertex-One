@@ -4,6 +4,7 @@ import { entreprise, lead, relanceProspect, utilisateur } from "@/db/schema";
 import { traducteur } from "@/lib/i18n/catalogue";
 import { MODELES_RELANCE } from "@/lib/crm/prospects";
 import { envoyerEmailAuProspect } from "@/lib/crm/relance-email";
+import { obtenirOuCreerLienDesinscription, urlDesinscription } from "@/lib/marketing/desinscription";
 import { DELAIS_PAR_DEFAUT, PIED_EMAIL_AUTOMATIQUE, PLAFOND_PAR_DEFAUT, decider, jourPrevuEtape, lireDelais, type DecisionSequence } from "@/lib/crm/sequence-prospects";
 import { aujourdhuiDouala } from "@/lib/facturation/promesse-regles";
 import type { Langue } from "@/lib/session";
@@ -20,6 +21,7 @@ export type CandidatSequence = {
   sequenceEtape: number;
   sequenceDerniereLe: Date | null;
   sequenceArreteeLe: Date | null;
+  marketingDesinscritLe: Date | null;
   derniereRelanceLe: Date | null;
   assigneEmail: string | null;
   assigneLangue: string | null;
@@ -51,13 +53,14 @@ export async function candidatsSequence(tx: TransactionDrizzle, nbEtapes: number
       sequenceEtape: lead.sequenceEtape,
       sequenceDerniereLe: lead.sequenceDerniereLe,
       sequenceArreteeLe: lead.sequenceArreteeLe,
+      marketingDesinscritLe: lead.marketingDesinscritLe,
       derniereRelanceLe: sql<Date | null>`(select max(${relanceProspect.creeLe}) from ${relanceProspect} where ${relanceProspect.leadId} = ${lead.id} and ${relanceProspect.canal} <> 'note')`,
       assigneEmail: utilisateur.email,
       assigneLangue: utilisateur.langue,
     })
     .from(lead)
     .leftJoin(utilisateur, and(eq(utilisateur.id, lead.assigneAId), eq(utilisateur.entrepriseId, lead.entrepriseId)))
-    .where(and(eq(lead.statut, "QUALIFIE"), isNull(lead.convertiLe), isNull(lead.sequenceArreteeLe), isNotNull(lead.email), sql`${lead.sequenceEtape} < ${nbEtapes}`));
+    .where(and(eq(lead.statut, "QUALIFIE"), isNull(lead.convertiLe), isNull(lead.sequenceArreteeLe), isNull(lead.marketingDesinscritLe), isNotNull(lead.email), sql`${lead.sequenceEtape} < ${nbEtapes}`));
   return lignes.map((l) => ({
     ...l,
     email: l.email as string,
@@ -127,9 +130,11 @@ export async function executerSequenceEntreprise(entrepriseId: string, maintenan
       const lignes = await tx
         .update(lead)
         .set({ sequenceEtape: etape + 1, sequenceDerniereLe: maintenant })
-        .where(and(eq(lead.id, c.id), eq(lead.sequenceEtape, etape), isNull(lead.sequenceArreteeLe), eq(lead.statut, "QUALIFIE"), isNull(lead.convertiLe)))
+        .where(and(eq(lead.id, c.id), eq(lead.sequenceEtape, etape), isNull(lead.sequenceArreteeLe), isNull(lead.marketingDesinscritLe), eq(lead.statut, "QUALIFIE"), isNull(lead.convertiLe)))
         .returning({ id: lead.id });
-      return lignes.length === 1;
+      if (lignes.length !== 1) return null;
+      // Le lien de désinscription du prospect (un seul par prospect, réutilisé à chaque e-mail) : tout e-mail automatique en porte un.
+      return obtenirOuCreerLienDesinscription(tx, entrepriseId, { leadId: c.id });
     });
     if (!reserve) continue;
 
@@ -148,6 +153,7 @@ export async function executerSequenceEntreprise(entrepriseId: string, maintenan
       automatique: true,
       expediteur: { nomExpediteur: config.nomEntreprise, ...(c.assigneEmail ? { replyTo: c.assigneEmail } : {}) },
       pied: t(PIED_EMAIL_AUTOMATIQUE),
+      lienDesinscription: { url: urlDesinscription(reserve), libelle: t("Se désinscrire en un clic") },
     }).catch((erreur: unknown) => ({ envoye: false, erreur: erreur instanceof Error ? erreur.message : "erreur inconnue" }));
 
     if (resultat.envoye) {

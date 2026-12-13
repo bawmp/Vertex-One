@@ -22,6 +22,7 @@ import { SectionContact } from "./section-contact";
 import { listerSections } from "@/lib/comptabilite/analytique";
 import { listerListes } from "@/lib/produits/listes-prix";
 import { FormulaireMessageClient } from "./formulaire-message-client";
+import { DesinscriptionMarketing } from "./desinscription-marketing";
 import { LIBELLES_MESSAGE_CLIENT, TYPES_MODELE_MESSAGE_CLIENT, interpoler, recupererModele } from "@/lib/email/modeles";
 import { BoutonEcrireAuClient } from "./bouton-ecrire-au-client";
 import { BoutonSupprimerCrm } from "../../bouton-supprimer-crm";
@@ -506,6 +507,7 @@ export default async function PageFicheContact({ params }: { params: Promise<{ i
             </div>
           ) : null}
 
+          <DesinscriptionMarketing contactId={fiche.id} desinscritLe={fiche.marketingDesinscritLe ? fiche.marketingDesinscritLe.toISOString() : null} peutModifier={peutModifier} />
           {peutModifier ? <FormulaireMessageClient contactId={fiche.id} nomContact={fiche.nom} emailContact={fiche.email} modeles={modelesMessage.map((x) => ({ ...x, libelle: t(x.libelle) }))} /> : null}
           {peutModifier ? <FormulaireInteraction contactId={fiche.id} /> : null}
         </div>

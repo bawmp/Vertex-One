@@ -15,7 +15,7 @@ export function phraseAuto(t: ReturnType<typeof useT>, auto: InfoAuto): string {
     case "TERMINEE":
       return t("Relance automatique terminée ({n} e-mails envoyés)", { n: auto.etape });
     case "ARRETEE":
-      return auto.motif === "a_repondu" ? t("Relance automatique arrêtée : il a répondu") : t("Relance automatique arrêtée par l'équipe");
+      return auto.motif === "a_repondu" ? t("Relance automatique arrêtée : il a répondu") : auto.motif === "desinscrit" ? t("Relance automatique arrêtée : il s'est désinscrit") : t("Relance automatique arrêtée par l'équipe");
     case "SANS_EMAIL":
       return t("Pas d'adresse e-mail : aucune relance automatique");
     default:

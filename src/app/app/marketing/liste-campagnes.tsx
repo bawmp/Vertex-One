@@ -8,7 +8,18 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { envoyerCampagne } from "@/lib/actions/campagne";
 
-type Campagne = { id: string; nom: string; canal: string; statut: string; envoyeeLe: Date | null };
+type Campagne = {
+  id: string;
+  nom: string;
+  canal: string;
+  statut: string;
+  envoyeeLe: Date | null;
+  nbCibles: number | null;
+  nbEnvoyes: number | null;
+  nbIgnoresDesinscrits: number | null;
+  nbSansAdresse: number | null;
+  desinscrits: number;
+};
 
 export function ListeCampagnes({ campagnes, peutEnvoyer }: { campagnes: Campagne[]; peutEnvoyer: boolean }) {
   const [enCours, demarrer] = useTransition();
@@ -56,6 +67,14 @@ export function ListeCampagnes({ campagnes, peutEnvoyer }: { campagnes: Campagne
                 ) : null}
               </div>
             </div>
+            {c.statut === "ENVOYEE" && c.nbCibles !== null && c.nbEnvoyes !== null ? (
+              <p className="text-xs text-muted-foreground">
+                {c.nbEnvoyes} message(s) envoyé(s) sur {c.nbCibles} contact(s) ciblé(s)
+                {c.nbIgnoresDesinscrits ? ` · ${c.nbIgnoresDesinscrits} ignoré(s) car désinscrit(s)` : ""}
+                {c.nbSansAdresse ? ` · ${c.nbSansAdresse} sans adresse e-mail` : ""}
+                {c.canal === "EMAIL" && c.nbEnvoyes > 0 ? ` · ${c.desinscrits} désinscription(s) (${((c.desinscrits / c.nbEnvoyes) * 100).toFixed(1).replace(".", ",")} %)` : ""}
+              </p>
+            ) : null}
             {messages[c.id] ? <p className="text-xs text-muted-foreground">{messages[c.id]}</p> : null}
           </div>
         ))}
